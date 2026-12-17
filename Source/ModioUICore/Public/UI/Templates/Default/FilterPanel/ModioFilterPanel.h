@@ -53,6 +53,10 @@ protected:
 		return nullptr;
 	}
 
+	// If true, the panel is populated with the game's collection tag options instead of its mod tag options
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "mod.io|UI|Filter Panel", meta = (BlueprintProtected))
+	bool bUseCollectionTags = false;
+
 	virtual void NativeOnInitialized() override;
 	void SetModTagOptions(FModioErrorCode ErrorCode, TOptional<FModioModTagOptions> ModTagOptions);
 	virtual void SetTagSelectedState_Implementation(const TArray<FString>& InTags, bool bSelectedState) override;

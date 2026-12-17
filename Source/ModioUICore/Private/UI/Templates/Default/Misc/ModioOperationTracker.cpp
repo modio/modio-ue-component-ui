@@ -14,6 +14,7 @@
 #include "Libraries/ModioSDKLibrary.h"
 #include "TimerManager.h"
 #include "Types/ModioUnsigned64.h"
+#include "ModioUISubsystem.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(ModioOperationTracker)
 
@@ -143,7 +144,9 @@ void UModioOperationTracker::OnAllOperationsComplete()
 }
 void UModioOperationTracker::RefreshQueueData_Implementation()
 {
-	int32 NumQueuedMods = GetNumUserSubscriptions() - GetNumUserInstallations();
+	int32 NumSubscriptions = GetNumQueuedUserSubscriptions();
+	int32 NumTempMods = GetNumQueuedTempMods();
+	int32 NumQueuedMods = NumSubscriptions + NumTempMods;
 	if (NumQueuedMods == 0)
 	{
 		bPollInstallProgress = false;
@@ -244,23 +247,54 @@ void UModioOperationTracker::SetDownloadSizeText()
 																				  EFileSizeUnit::Largest, true)));
 	}
 }
-int32 UModioOperationTracker::GetNumUserSubscriptions() const
+int32 UModioOperationTracker::GetNumQueuedUserSubscriptions() const
 {
 	if (UModioSubsystem* Subsystem = GEngine->GetEngineSubsystem<UModioSubsystem>())
 	{
 		const TMap<FModioModID, FModioModCollectionEntry>& UserSubscriptions = Subsystem->QueryUserSubscriptions();
-		return UserSubscriptions.Num();
+		int32 Queued = 0;
+		for (const auto& [ModId, Entry] : UserSubscriptions)
+		{
+			if (Entry.GetModState() != EModioModState::Installed)
+			{
+				Queued++;
+			}
+		}
+		return Queued;
 	}
 	return 0;
 }
-int32 UModioOperationTracker::GetNumUserInstallations() const
+int32 UModioOperationTracker::GetNumQueuedTempMods() const
 {
-	if (UModioSubsystem* Subsystem = GEngine->GetEngineSubsystem<UModioSubsystem>())
+	// We currently have no way of getting the pending mods from the temp mod set directly, so use the UISubsystem to
+	// get the queued temp mod IDs and check them against the temp mod set
+
+	UModioSubsystem* Subsystem = GEngine->GetEngineSubsystem<UModioSubsystem>();
+	UModioUISubsystem* UISubsystem = GEngine->GetEngineSubsystem<UModioUISubsystem>();
+
+	if (!Subsystem || !UISubsystem || !UISubsystem->GetIsInstallingSessionQueuedMods())
 	{
-		const TMap<FModioModID, FModioModCollectionEntry>& UserInstallations = Subsystem->QueryUserInstallations(false);
-		return UserInstallations.Num();
+		return 0;
 	}
-	return 0;
+
+	const TMap<FModioModID, FModioModCollectionEntry>& TempInstallations = Subsystem->QueryTempModSet();
+	TSet<FModioModID> TempModIDs = UISubsystem->GetQueuedSessionModTempInstalls();
+	int32 Queued = 0;
+	for (const FModioModID& TempModID : TempModIDs)
+	{
+		if (const FModioModCollectionEntry* Entry = TempInstallations.Find(TempModID))
+		{
+			if (Entry->GetModState() != EModioModState::Installed)
+			{
+				Queued++;
+			}
+		}
+		else
+		{
+			Queued++;
+		}
+	}
+	return Queued;
 }
 void UModioOperationTracker::HideSubWidgets()
 {

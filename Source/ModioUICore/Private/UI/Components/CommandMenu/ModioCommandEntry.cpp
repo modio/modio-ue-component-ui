@@ -103,3 +103,8 @@ void UModioCommandEntry::AddClickedHandler_Implementation(const FModioClickableO
 {
 	OnInnerButtonClicked.AddUnique(Handler);
 }
+
+void UModioCommandEntry::SimulateClick_Implementation(UObject* ClickContext) 
+{
+	HandleInnerButtonClicked(ClickContext);
+}

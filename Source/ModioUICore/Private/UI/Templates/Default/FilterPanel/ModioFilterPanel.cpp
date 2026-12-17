@@ -21,9 +21,18 @@ void UModioFilterPanel::NativeOnInitialized()
 
 	if (UModioSubsystem* Subsystem = GEngine->GetEngineSubsystem<UModioSubsystem>())
 	{
-		FOnGetModTagOptionsDelegateFast GetModTagOptionsCallback;
-		GetModTagOptionsCallback.BindUObject(this, &UModioFilterPanel::SetModTagOptions);
-		Subsystem->GetModTagOptionsAsync(GetModTagOptionsCallback);
+		if (bUseCollectionTags)
+		{
+			FOnGetCollectionTagOptionsDelegateFast GetCollectionTagOptionsCallback;
+			GetCollectionTagOptionsCallback.BindUObject(this, &UModioFilterPanel::SetModTagOptions);
+			Subsystem->GetCollectionTagOptionsAsync(GetCollectionTagOptionsCallback);
+		}
+		else
+		{
+			FOnGetModTagOptionsDelegateFast GetModTagOptionsCallback;
+			GetModTagOptionsCallback.BindUObject(this, &UModioFilterPanel::SetModTagOptions);
+			Subsystem->GetModTagOptionsAsync(GetModTagOptionsCallback);
+		}
 	}
 }
 
@@ -31,7 +40,8 @@ void UModioFilterPanel::SetModTagOptions(FModioErrorCode ErrorCode, TOptional<FM
 {
 	if (ErrorCode || !ModTagOptions.IsSet())
 	{
-		UE_LOG(LogTemp, Error, TEXT("Bad response requesting mod tag options: %s"), *ErrorCode.GetErrorMessage());
+		UE_LOG(LogTemp, Error, TEXT("Bad response requesting %s tag options: %s"),
+			   bUseCollectionTags ? TEXT("collection") : TEXT("mod"), *ErrorCode.GetErrorMessage());
 		return;
 	}
 	if (GetTagSelectorWidget())

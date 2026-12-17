@@ -13,6 +13,16 @@ custom_edit_url: https://github.com/modio/modio-ue4-internal/blob/develop/Plugin
 If you are after a ready-made UGC browser, [Template UI](https://docs.mod.io/in-game-ui/template) is a fully-featured UGC browser built using Component UI.
 :::
 
+:::note[Multiplayer Template UI]
+If you are creating a multiplayer game, consider using the Template UI session browser. It is a simple and extensible session browser built using Component UI, and can help you get started handling UGC around sessions. Additionally, it contains a UGC screen which allows users to view and select which UGC they wish to temporarily install, or subscribe to, before joining a session.
+:::
+
+:::warning[Register a session management interface]
+The Template UI Session Browser uses the interface `IModioUISessionManagementProvider`. This interface should be customized to your case. Create an object that implements the interface and its functions, then register it with `UModioUISubsystem::SetSessionManagementProvider`.
+
+If no session management interface is provided, session browser functionality will fail and log errors.
+:::
+
 :::warning[Register a portal interface]
 Component UI routes platform-specific requests such as SSO auth tokens, entitlements, token packs, and the platform storefront through a portal interface you provide.  Register one with `UModioUISubsystem::RegisterPortalInterface`, passing an object that implements `IModioPortalInterface`.
 
@@ -22,6 +32,7 @@ If no portal interface is registered, these calls will fail and log an error to 
 ### List of Component UI Guides for Unreal Engine
 
 * [Component UI Framework](/unreal/component-ui) < *you are here*
+* [Installation](/unreal/component-ui/installation)
 * [Building a UGC Browser](/unreal/component-ui/building-a-screen)
 * [Substituting Components](/unreal/component-ui/substitute-components)
 * [Creating Custom Components](/unreal/component-ui/custom-components)

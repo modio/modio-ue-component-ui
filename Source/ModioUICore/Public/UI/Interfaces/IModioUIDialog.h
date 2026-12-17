@@ -29,9 +29,11 @@ enum class EModioUIDialogType : uint8
 	EnableDisableManagement,
 	PurchaseMod,
 	StoreUi,
+	TokenPackDetails,
 
 	// Dialog to inform users that the mod they want to download has dependencies, which will be downloaded automatically along with the selected mod
-	ConfirmDependencyDownload
+	ConfirmDependencyDownload,
+	ModContextualMenu
 };
 
 DECLARE_DYNAMIC_DELEGATE_OneParam(FModioDialogShownEvent, bool, bOpen);

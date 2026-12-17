@@ -11,6 +11,7 @@
 #include "UI/Components/Misc/ModioDefaultObjectSelector.h"
 
 #include "TimerManager.h"
+#include "UI/Components/ModTagSelector/ModioModTagSelectorEntry.h"
 #include "UI/Components/Slate/SModioDataSourceAwareTableRow.h"
 #include "UI/Interfaces/IModioModTagUIDetails.h"
 #include "UI/Interfaces/IModioUIClickableWidget.h"
@@ -134,6 +135,24 @@ void UModioDefaultObjectSelector::NativeOnEntryWidgetClicked(UObject* Widget)
 		{
 			if(!GetMultiSelectionAllowed_Implementation())
 			{
+				// For tags the list selection only tracks hover/focus, so uncheck the other tags on click
+				if (ListItem->Implements<UModioModTagUIDetails>())
+				{
+					for (UObject* OtherItem : GetListItems())
+					{
+						if (OtherItem != ListItem && IModioModTagUIDetails::Execute_GetSelectionState(OtherItem))
+						{
+							if (UUserWidget* OtherWidget = GetEntryWidgetFromItem(OtherItem))
+							{
+								IModioUISelectableWidget::Execute_SetSelectedState(OtherWidget, false);
+							}
+							else
+							{
+								IModioModTagUIDetails::Execute_SetSelectionState(OtherItem, false);
+							}
+						}
+					}
+				}
 				SetSelectedItem(ListItem);
 				NotifySelectionChanged(ListItem);
 			}
@@ -224,7 +243,7 @@ void UModioDefaultObjectSelector::NotifySelectionChanged(UObject* SelectedItem)
 	{
 		if (PreviouslySelectedWidget != GetEntryWidgetFromItem(SelectedItem))
 		{
-			if (PreviouslySelectedWidget.IsValid() &&
+			if (PreviouslySelectedWidget.IsValid() && !PreviouslySelectedWidget->IsA<UModioModTagSelectorEntry>() &&
 				PreviouslySelectedWidget->GetClass()->ImplementsInterface(UModioUISelectableWidget::StaticClass()))
 			{
 				IModioUISelectableWidget::Execute_SetSelectedState(PreviouslySelectedWidget.Get(), false);

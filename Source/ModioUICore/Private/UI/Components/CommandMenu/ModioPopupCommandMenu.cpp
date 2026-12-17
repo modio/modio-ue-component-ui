@@ -34,6 +34,13 @@ void UModioPopupCommandMenu::NativePreConstruct()
 {
 	Super::NativePreConstruct();
 	ConstructCommandMenuWidget();
+
+	if (TScriptInterface<IModioUICommandMenu> CommandMenuInterface = GetCommandMenuWidget())
+	{
+		FModioCommandSelected Handler;
+		Handler.BindDynamic(this, &UModioPopupCommandMenu::OnCommandSelected);
+		IModioUICommandMenu::Execute_AddCommandSelectedHandler(CommandMenuInterface.GetObject(), Handler);
+	}
 }
 
 void UModioPopupCommandMenu::RebuildCommandList_Implementation()
@@ -57,5 +64,29 @@ void UModioPopupCommandMenu::AddCommandListBuilder_Implementation(const FModioCo
 	if (UWidget* CommandMenuWidget = ModioUI::GetInterfaceWidgetChecked(GetCommandMenuWidget()))
 	{
 		IModioUICommandMenu::Execute_AddCommandListBuilder(CommandMenuWidget, Builder);
+	}
+}
+
+void UModioPopupCommandMenu::AddCommandSelectedHandler_Implementation(const FModioCommandSelected& Handler)
+{
+	if (UWidget* CommandMenuWidget = ModioUI::GetInterfaceWidgetChecked(GetCommandMenuWidget()))
+	{
+		IModioUICommandMenu::Execute_AddCommandSelectedHandler(CommandMenuWidget, Handler);
+	}
+}
+
+void UModioPopupCommandMenu::RemoveCommandSelectedHandler_Implementation(const FModioCommandSelected& Handler)
+{
+	if (UWidget* CommandMenuWidget = ModioUI::GetInterfaceWidgetChecked(GetCommandMenuWidget()))
+	{
+		IModioUICommandMenu::Execute_RemoveCommandSelectedHandler(CommandMenuWidget, Handler);
+	}
+}
+
+void UModioPopupCommandMenu::OnCommandSelected_Implementation(UObject* SelectedCommandObject) 
+{
+	if (bCloseOnCommandSelected)
+	{
+		IModioActivatableWidget::Execute_Deactivate(this);
 	}
 }

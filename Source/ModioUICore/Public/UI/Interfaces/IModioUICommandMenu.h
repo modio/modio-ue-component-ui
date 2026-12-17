@@ -23,6 +23,10 @@
 DECLARE_DYNAMIC_DELEGATE_TwoParams(FModioCommandListBuilder, TArray<UObject*>&, CommandList, UObject*, Context);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FModioCommandListBuilderMulticast, TArray<UObject*>&, CommandList,
 											 UObject*, Context);
+
+DECLARE_DYNAMIC_DELEGATE_OneParam(FModioCommandSelected, UObject*, SelectedCommand);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FModioCommandSelectedMulticast, UObject*, SelectedCommand);
+
 // clang-format off
 
 
@@ -63,6 +67,21 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|UI|Command Menu")
 	void RebuildCommandList();
+
+	/**
+	 * @brief Registers a delegate to receive callbacks when a command is selected
+	 * @param Handler Delegate to invoke on a click event
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|UI|Events|Clickable")
+	void AddCommandSelectedHandler(const FModioCommandSelected& Handler);
+
+	/**
+	 * @brief Unregisters a delegate so it will no longer receive callbacks when a command is selected
+	 * @param Handler Delegate to unsubscribe
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|UI|Events|Clickable")
+	void RemoveCommandSelectedHandler(const FModioCommandSelected& Handler);
+
 
 	// Getter method to retrieve the array?
 };

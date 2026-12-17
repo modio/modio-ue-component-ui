@@ -40,6 +40,11 @@ protected:
 		return FModioModCollectionID();
 	}
 
+	virtual int64 GetAvailableModCount_Implementation()
+	{
+		return Execute_GetFullModCollectionInfo(_getUObject()).Stats.NumberOfMods;
+	}
+
 public:
 	/**
 	 * Queries the implementing object for the Mod Collection Info for the mod that the object represents
@@ -54,4 +59,12 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|UI|Data Binding|Mod Collection Info")
 	FModioModCollectionID GetModCollectionID();
+
+	/**
+	 * Queries the implementing object for the number of mods in the collection that are available to this user.
+	 * Stats.NumberOfMods also counts mods that are hidden, deleted or not on this platform
+	 * @return Available mod count if known, otherwise Stats.NumberOfMods
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|UI|Data Binding|Mod Collection Info")
+	int64 GetAvailableModCount();
 };

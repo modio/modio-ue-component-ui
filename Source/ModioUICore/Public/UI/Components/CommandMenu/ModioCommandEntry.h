@@ -74,6 +74,7 @@ protected:
 	virtual void RemoveClickedHandler_Implementation(const FModioClickableOnClicked& Handler) override;
 	virtual void EnableClick_Implementation() override;
 	virtual void DisableClick_Implementation() override;
+	virtual void SimulateClick_Implementation(UObject* ClickContext) override;
 	//~ End IModioUIClickableWidget Interface
 
 	//~ Begin UUserWidget Interface

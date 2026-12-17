@@ -32,6 +32,16 @@ void UModioCommandMenu::RebuildCommandList_Implementation()
 	}
 }
 
+void UModioCommandMenu::AddCommandSelectedHandler_Implementation(const FModioCommandSelected& Handler)
+{
+	OnCommandSelectedDelegate.AddUnique(Handler);
+}
+
+void UModioCommandMenu::RemoveCommandSelectedHandler_Implementation(const FModioCommandSelected& Handler)
+{
+	OnCommandSelectedDelegate.Remove(Handler);
+}
+
 TScriptInterface<IModioUIObjectSelector> UModioCommandMenu::GetSelectorWidget_Implementation() const
 {
 	return nullptr;
@@ -46,7 +56,9 @@ void UModioCommandMenu::OnCommandSelected(UObject* SelectedCommandObject)
 			IModioUICommandObject::Execute_Execute(SelectedCommandObject, nullptr);
 		}
 	}
+
 	// need to close or deactivate or similar
+	OnCommandSelectedDelegate.Broadcast(SelectedCommandObject);
 }
 
 void UModioCommandMenu::NativePreConstruct()

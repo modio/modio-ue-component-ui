@@ -163,6 +163,11 @@ void UModioDefaultTokenPackTile::DisableClick_Implementation()
 	bEmitClickEvents = false;
 }
 
+void UModioDefaultTokenPackTile::SimulateClick_Implementation(UObject* ClickContext)
+{
+	NotifyClicked();	
+}
+
 void UModioDefaultTokenPackTile::AddHoverStateChangedHandler_Implementation(
 	const FModioHoverableOnHoverStateChanged& Handler)
 {

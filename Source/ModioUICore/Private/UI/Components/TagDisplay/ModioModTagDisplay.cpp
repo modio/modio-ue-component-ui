@@ -11,12 +11,39 @@
 #include "UI/Components/TagDisplay/ModioModTagDisplay.h"
 
 #include "Core/ModioTagOptionsUI.h"
+#include "Engine/Engine.h"
+#include "ModioUISubsystem.h"
 #include "UI/Interfaces/IModioModInfoUIDetails.h"
 #include "UI/Interfaces/IModioModCollectionInfoUIDetails.h"
 #include "UI/Interfaces/IModioUIObjectListWidget.h"
 #include "UI/ModioUICommonFunctionLibrary.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(ModioModTagDisplay)
+
+namespace
+{
+	// The mod.io API leaves hidden tag categories out of the tag options for users who aren't admins, but still
+	// includes their tags on mods, so only keep tags from categories the user can see
+	void RemoveHiddenTags(TArray<FModioModTag>& Tags)
+	{
+		UModioUISubsystem* UISubsystem = GEngine ? GEngine->GetEngineSubsystem<UModioUISubsystem>() : nullptr;
+		const TOptional<FModioModTagOptions> TagOptions = UISubsystem ? UISubsystem->GetTagOptionsList() : NullOpt;
+		if (!TagOptions.IsSet())
+		{
+			return;
+		}
+
+		TSet<FString> VisibleTags;
+		for (const FModioTagInfo& TagCategory : TagOptions->GetRawList())
+		{
+			if (!TagCategory.bHidden)
+			{
+				VisibleTags.Append(TagCategory.TagGroupValues);
+			}
+		}
+		Tags.RemoveAll([&VisibleTags](const FModioModTag& Tag) { return !VisibleTags.Contains(Tag.Tag); });
+	}
+} // namespace
 
 TScriptInterface<IModioUIObjectListWidget> UModioModTagDisplay::GetTagContainerWidget_Implementation() const
 {
@@ -29,6 +56,7 @@ void UModioModTagDisplay::NativeSetDataSource(UObject* InDataSource)
 	if (InDataSource && InDataSource->Implements<UModioModInfoUIDetails>())
 	{
 		FModioModInfo UnderlyingMod = IModioModInfoUIDetails::Execute_GetFullModInfo(InDataSource);
+		RemoveHiddenTags(UnderlyingMod.Tags);
 		TArray<UObject*> BoundTags;
 
 		for (UModioModTagUI* BoundTag : UModioUICommonFunctionLibrary::CreateBindableModTagArray(UnderlyingMod.Tags))

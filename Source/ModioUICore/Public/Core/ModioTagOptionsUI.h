@@ -75,7 +75,7 @@ protected:
 };
 
 /**
- * @brief Wrapper around a FModioModTagInfo when consumer needs UObject-representable data (e.g. for UMG as a list item or data source)
+ * @brief Wrapper around a FModioTagInfo when consumer needs UObject-representable data (e.g. for UMG as a list item or data source)
  */
 UCLASS(BlueprintType, Category = "mod.io|UI|ModioTagInfoUI")
 class MODIOUICORE_API UModioModTagInfoUI : public UObject, public IModioModTagCategoryUIDetails
@@ -120,7 +120,7 @@ public:
 	 * @brief Underlying tag info
 	 */
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "mod.io|UI|ModioTagInfoUI")
-	FModioModTagInfo Underlying;
+	FModioTagInfo Underlying;
 
 	/**
 	 * @brief Localized tag category string

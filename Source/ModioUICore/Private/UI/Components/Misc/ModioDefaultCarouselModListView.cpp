@@ -30,7 +30,20 @@ public:
 											InWidgetStyle, bParentEnabled);
 	}
 
+	virtual bool SupportsKeyboardFocus() const override
+	{
+		// A carousel that loaded no mods has no tile to show focus on, so navigation into it would leave focus stuck on
+		// the list (or its back padding) with nothing highlighted
+		if (OwnerWidget.IsValid() && OwnerWidget->IsLoadedAndEmpty())
+		{
+			return false;
+		}
+		return SListView<ItemType>::SupportsKeyboardFocus();
+	}
+
 	mutable uint64 LastPaintedFrame = 0;
+
+	TWeakObjectPtr<UModioDefaultCarouselModListView> OwnerWidget;
 };
 
 template<typename ItemType>
@@ -224,6 +237,24 @@ FModioModID UItemSourceItemWrapper::GetModID_Implementation()
 	return IModioModInfoUIDetails::Execute_GetModID(UnderlyingItem);
 }
 
+void UItemSourceItemWrapper::GetResourceID_Implementation(FModioResourceID& ResourceID, bool& bSuccess)
+{
+	ResourceID = FModioResourceID(GetFullModInfo_Implementation().ModId);
+	bSuccess = true;
+}
+
+void UItemSourceItemWrapper::GetName_Implementation(FString& Name, bool& bSuccess)
+{
+	Name = GetFullModInfo_Implementation().ProfileName;
+	bSuccess = true;
+}
+
+void UItemSourceItemWrapper::GetVersion_Implementation(FString& Version, bool& bSuccess)
+{
+	Version = GetFullModInfo_Implementation().FileInfo.Version;
+	bSuccess = true;
+}
+
 float UModioDefaultCarouselModListView::CalculateBackPaddingWidth() const
 {
 	const int32 BackPaddingIndex = OrderedItemWrappers.IndexOfByKey(BackPaddingItem);
@@ -243,6 +274,17 @@ float UModioDefaultCarouselModListView::CalculateBackPaddingWidth() const
 	const float TileSize = WidgetBeforePadding->GetCachedGeometry().GetLocalSize().X;
 
 	return ThisSize - TileSize;
+}
+
+float UModioDefaultCarouselModListView::GetMaxScrollOffset() const
+{
+	int32 NavigableTileCount = GetListItems().Num();
+	if (ShouldHaveViewMoreButton())
+	{
+		// Allow navigation to the view more button
+		NavigableTileCount++;
+	}
+	return FMath::Max(0.0f, NavigableTileCount - GetItemCountOnScreen());
 }
 
 float UModioDefaultCarouselModListView::GetItemWidgetSize() const
@@ -344,7 +386,7 @@ TSubclassOf<UUserWidget> UModioDefaultCarouselModListView::GetDesiredEntryClassF
 
 bool UModioDefaultCarouselModListView::ShouldHaveViewMoreButton() const
 {
-	return !GetListItems().IsEmpty() && ViewMoreButtonClass;
+	return !GetListItems().IsEmpty() && ViewMoreButtonClass && GetListItems().Num() > MinimumTilesForViewMore;
 }
 
 void UModioDefaultCarouselModListView::OnUserFocusChanged(bool bNewFocus)
@@ -374,7 +416,7 @@ void UModioDefaultCarouselModListView::OnUserFocusChanged(bool bNewFocus)
 		return;
 	}
 	UWidget* FocusWidget = GetEntryWidgetFromItem(PreferredFocusItem);
-	if (FocusWidget)
+	if (FocusWidget && FocusWidget->GetClass()->ImplementsInterface(UModioFocusableWidget::StaticClass()))
 	{
 		UWidget* WidgetToFocus = IModioFocusableWidget::Execute_GetWidgetToFocus(FocusWidget, EUINavigation::Next);
 		if (WidgetToFocus)
@@ -389,6 +431,12 @@ void UModioDefaultCarouselModListView::OnUserFocusChanged(bool bNewFocus)
 
 UObject* UModioDefaultCarouselModListView::GetPreferredFocusedItem() const
 {
+	// Without mods the only item is the back padding, which shouldn't be focused
+	if (GetListItems().IsEmpty())
+	{
+		return nullptr;
+	}
+
 	FGeometry ThisGeometry = GetCachedGeometry();
 	const float ThisSize = ThisGeometry.GetAbsoluteSize().X;
 	const float ThisStart = ThisGeometry.GetAbsolutePosition().X;
@@ -400,6 +448,7 @@ UObject* UModioDefaultCarouselModListView::GetPreferredFocusedItem() const
 	float LastDistance = TNumericLimits<float>::Max();
 	for (UObject* Item : OrderedItemWrappers)
 	{
+
 		UUserWidget* Widget = GetEntryWidgetFromItem(Item);
 		if (!Widget)
 		{
@@ -450,12 +499,7 @@ void UModioDefaultCarouselModListView::TickNavigationScrolling(float DeltaTime)
 				bool bClearedScrollVelocity = false;
 				if (!bLoopTiles)
 				{
-					float MaxScroll = FMath::Max(GetListItems().Num() - 1.0f, 0.0f);
-					if (ShouldHaveViewMoreButton())
-					{
-						// Consider the view more button
-						MaxScroll += 1.0f;
-					}
+					const float MaxScroll = GetMaxScrollOffset();
 					if (NewScroll > MaxScroll)
 					{
 						NewScroll = MaxScroll;
@@ -555,7 +599,17 @@ void UModioDefaultCarouselModListView::TickNavigationScrolling(float DeltaTime)
 	if (FMath::Abs(ScrollDelta) > 0.00001f)
 	{
 		const float CurrentScroll = Cast<UListView>(this)->GetScrollOffset();
-		const float NewScroll = CurrentScroll - ScrollDelta;
+		float NewScroll = CurrentScroll - ScrollDelta;
+		if (!bLoopTiles)
+		{
+			const float ClampedScroll = FMath::Clamp(NewScroll, 0.0f, GetMaxScrollOffset());
+			if (!FMath::IsNearlyEqual(ClampedScroll, NewScroll))
+			{
+				// The last tile is at the end of the list, so stop scrolling and leave the selection where it is
+				NewScroll = ClampedScroll;
+				TargetNavigation = nullptr;
+			}
+		}
 		bNavigationScroll = true;
 		Cast<UListView>(this)->SetScrollOffset(NewScroll);
 		bNavigationScroll = false;
@@ -598,6 +652,7 @@ int32 UModioDefaultCarouselModListView::GetMinimumTiles() const
 TSharedRef<STableViewBase> UModioDefaultCarouselModListView::RebuildListWidget()
 {
 	TSharedRef<STableViewBase> ListWidget = ConstructListView<SModioListView>();
+	StaticCastSharedRef<SModioListView<UObject*>>(ListWidget)->OwnerWidget = this;
 
 	TSharedRef<SListView<UObject*>> ListView = StaticCastSharedRef<SListView<UObject*>>(ListWidget);
 
@@ -613,9 +668,15 @@ TSharedRef<STableViewBase> UModioDefaultCarouselModListView::RebuildListWidget()
 	return ListWidget;
 }
 
+bool UModioDefaultCarouselModListView::IsLoadedAndEmpty() const
+{
+	return bHasReceivedListItems && GetListItems().IsEmpty();
+}
+
 void UModioDefaultCarouselModListView::NativeSetListItems(const TArray<UObject*>& InListItems, bool bAddToExisting)
 {
 	Super::NativeSetListItems(InListItems, bAddToExisting);
+	bHasReceivedListItems = true;
 
 	if (bScrollAdjustment || !bLoopTiles)
 	{
@@ -763,11 +824,24 @@ UWidget* UModioDefaultCarouselModListView::HandleItemNavigation(UWidget* Widget,
 	}
 	IModioUIObjectSelector::Execute_SetSelectedStateForValue(this, DataSource, false, false);
 
-	UWidget* DirectionalWidget = NavigateInDirection(InNavigation);
+	UWidget* DirectionalWidget = NavigateFromItem(DataSource, InNavigation);
 	return DirectionalWidget ? DirectionalWidget : Widget;
 }
 
 UWidget* UModioDefaultCarouselModListView::NavigateInDirection(EUINavigation InNavigation)
+{
+	// Once the list stops scrolling the selected item is no longer the item closest to the start of the list, so
+	// prefer navigating from the selection when we have one
+	UObject* CurrentItem = GetSelectedItem();
+	if (!CurrentItem || !OrderedItemWrappers.Contains(CurrentItem))
+	{
+		CurrentItem = GetPreferredFocusedItem();
+	}
+
+	return NavigateFromItem(CurrentItem, InNavigation);
+}
+
+UWidget* UModioDefaultCarouselModListView::NavigateFromItem(UObject* CurrentItem, EUINavigation InNavigation)
 {
 	if (!ensure(InNavigation == EUINavigation::Left || InNavigation == EUINavigation::Right))
 	{
@@ -781,7 +855,15 @@ UWidget* UModioDefaultCarouselModListView::NavigateInDirection(EUINavigation InN
 		IModioUIObjectSelector::Execute_SetSelectedStateForValue(this, SelectedItem, false, false);
 	}
 
-	int32 Index = OrderedItemWrappers.IndexOfByKey(GetPreferredFocusedItem());
+	int32 Index = OrderedItemWrappers.IndexOfByKey(CurrentItem);
+	if (Index == INDEX_NONE)
+	{
+		Index = OrderedItemWrappers.IndexOfByKey(GetPreferredFocusedItem());
+		if (Index == INDEX_NONE)
+		{
+			return nullptr;
+		}
+	}
 
 	Index += (InNavigation == EUINavigation::Left) ? -1 : 1;
 	if (bLoopTiles)
@@ -840,6 +922,10 @@ void UModioDefaultCarouselModListView::ScrollRow(bool bBackwards)
 	const float ItemsOnScreen = GetItemCountOnScreen();
 	const int32 ItemsToScroll = FMath::Max(1, FMath::FloorToInt(ItemsOnScreen));
 	const int32 CurrentIndex = OrderedItemWrappers.IndexOfByKey(GetPreferredFocusedItem());
+	if (CurrentIndex == INDEX_NONE)
+	{
+		return;
+	}
 	int32 TargetIndex;
 	if (bBackwards)
 	{
@@ -915,14 +1001,7 @@ bool UModioDefaultCarouselModListView::CanScrollInDirection_Implementation(bool 
 		}
 	}
 
-	float MaxScroll = FMath::Max(GetListItems().Num() - 1.0f - ScrollCheckPadding, 0.0f);
-	if (bShowViewMore)
-	{
-		// Consider the view more button
-		MaxScroll += 1.0f;
-	}
-
-	return CurrentScroll < MaxScroll;
+	return CurrentScroll < GetMaxScrollOffset() - ScrollCheckPadding;
 }
 
 UWidget* UModioDefaultCarouselModListView::NativeGetWidgetToFocus(EUINavigation NavigationType) const

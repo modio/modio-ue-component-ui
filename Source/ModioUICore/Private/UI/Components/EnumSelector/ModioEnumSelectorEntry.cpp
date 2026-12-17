@@ -192,3 +192,8 @@ void UModioEnumSelectorEntry::AddClickedHandler_Implementation(const FModioClick
 {
 	OnClicked.AddUnique(Handler);
 }
+
+void UModioEnumSelectorEntry::SimulateClick_Implementation(UObject* ClickContext)
+{
+	NotifyClicked();
+}

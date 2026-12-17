@@ -32,14 +32,7 @@ class MODIOUICORE_API IModioTokenPackUIDetails
 
 protected:
 	virtual FModioTokenPack GetFullTokenPack_Implementation()
-	{
-		return FModioTokenPack();
-	}
-
-	virtual FModioTokenPackID GetTokenPackID_Implementation()
-	{
-		return FModioTokenPackID();
-	}
+	{ return FModioTokenPack(); }
 
 public:
 	/**

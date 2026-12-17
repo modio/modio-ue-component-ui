@@ -106,6 +106,8 @@ protected:
 
 	virtual void DisableClick_Implementation() override;
 
+	virtual void SimulateClick_Implementation(UObject* ClickContext) override;
+
 	virtual void AddHoverStateChangedHandler_Implementation(const FModioHoverableOnHoverStateChanged& Handler) override;
 
 	virtual void RemoveHoverStateChangedHandler_Implementation(

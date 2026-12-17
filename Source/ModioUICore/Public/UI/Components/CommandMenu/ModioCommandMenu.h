@@ -54,6 +54,8 @@ protected:
 	virtual void AddCommandListBuilder_Implementation(const FModioCommandListBuilder& Builder) override;
 	virtual void RemoveCommandListBuilder_Implementation(const FModioCommandListBuilder& Builder) override;
 	virtual void RebuildCommandList_Implementation() override;
+	virtual void AddCommandSelectedHandler_Implementation(const FModioCommandSelected& Handler) override;
+	virtual void RemoveCommandSelectedHandler_Implementation(const FModioCommandSelected& Handler) override;
 	//~ End IModioUICommandMenu Interface
 
 	/**
@@ -66,4 +68,7 @@ protected:
 	//~ Begin UUserWidget Interface
 	virtual void NativePreConstruct() override;
 	//~ End UUserWidget Interface
+
+	UPROPERTY()
+	FModioCommandSelectedMulticast OnCommandSelectedDelegate;
 };

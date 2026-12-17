@@ -30,9 +30,20 @@ protected:
 			  meta = (BlueprintProtected))
 	TScriptInterface<IModioUIHasTextWidget> GetStorageUsedTextWidget() const;
 
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|UI|Storage Tracker|Widget Getters",
+			  meta = (BlueprintProtected))
+	TScriptInterface<IModioUIHasTextWidget> GetStorageAvailableTextWidget() const;
+
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|UI|Storage Tracker|Widget Getters",
+			  meta = (BlueprintProtected))
+	UWidget* GetStorageAvailableContainerWidget() const;
+
 	virtual void NativePreConstruct() override;
 	virtual void NativeOnModManagementEvent(FModioModManagementEvent Event) override;
 
 	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|Storage Tracker|Data", meta = (BlueprintProtected))
 	void RefreshData();
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "mod.io|UI|Storage Tracker|Settings")
+	bool bShowAvailableStorage = true;
 };

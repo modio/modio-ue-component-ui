@@ -12,6 +12,7 @@
 
 #include "Internationalization/StringTableRegistry.h"
 #include "ModioUISubsystem.h"
+#include "Components/Widget.h"
 #include "Types/ModioFilterParams.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(ModioUISettings)
@@ -120,4 +121,20 @@ const FModioPresetFilterParams& UModioUISettings::GetPresetFilterByName(const FT
 	bSuccess = false;
 	static FModioPresetFilterParams Invalid;
 	return Invalid;
+}
+
+const TArray<FModioPlacement>& UModioUISettings::GetPlacements()
+{
+	const UModioUISettings* Settings = GetDefault<UModioUISettings>();
+	return Settings->Placements;
+}
+
+TSoftClassPtr<UWidget> UModioUISettings::GetPlacementWidgetClassForSize(EModioPlacementSize Size)
+{
+	const UModioUISettings* Settings = GetDefault<UModioUISettings>();
+	if (const TSoftClassPtr<UWidget>* Found = Settings->PlacementSizeWidgets.Find(Size))
+	{
+		return *Found;
+	}
+	return TSoftClassPtr<UWidget>();
 }

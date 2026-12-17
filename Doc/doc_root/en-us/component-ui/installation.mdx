@@ -1,0 +1,93 @@
+---
+id: ue-installation
+title: Installation
+slug: /unreal/component-ui/installation
+custom_edit_url: https://github.com/modio/modio-ue4-internal/blob/develop/Plugins/ModioComponentUI/Doc/doc_root/en-us/component-ui/installation.mdx
+---
+
+# Installation
+
+The **Component UI** plugin contains both the [Component UI](/unreal/component-ui) framework and the ready-made [Template UI](/unreal/template-ui) UGC browser. It is distributed separately from the Unreal Engine Core Plugin, and is installed alongside it in your project's `Plugins` directory. This guide takes you through adding Component UI to your project and enabling it.
+
+If you have any questions or need some help join our [Discord server](https://discord.mod.io).
+
+This guide covers: 
+
+* [Prerequisites](#prerequisites)
+* [Adding plugin files to your project](#adding-plugin-files-to-your-project)
+* [Enabling the plugin](#enabling-the-plugin)
+* [Referencing the plugin from C++](#referencing-the-plugin-from-c)
+* [Finding the Template UI](#finding-the-template-ui)
+
+## Prerequisites
+
+Component UI depends on the mod.io Unreal Engine Core Plugin. Before continuing, download, install and configure the Core Plugin by following the [Core Plugin Installation](/unreal/installation) guide.
+
+Component UI follows the same engine support policy as the Core Plugin, and is maintained for the 3 most recent versions of Unreal Engine. We recommend using the same release of Component UI as your Core Plugin.
+
+Component UI also depends on the engine's **CommonUI** and **OnlineSubsystem** plugins. These are enabled automatically when you enable Component UI.
+
+## Adding plugin files to your project
+
+Download the Component UI plugin from the [Component UI GitHub repository](https://github.com/modio/modio-ue-component-ui) using one of the following methods. In both cases the plugin should be placed in your project's `Plugins/ModioComponentUI` directory, alongside the Core Plugin in `Plugins/Modio`.
+
+### As a git submodule
+
+- In the directory with your `.uproject` file, add and download the Component UI plugin as a git submodule with the command: 
+
+   `git submodule add https://github.com/modio/modio-ue-component-ui.git Plugins/ModioComponentUI`
+
+- Next, initialize our submodules and dependencies: 
+   
+   `git submodule update --init --recursive`
+
+### In a non-git project, or without submodules
+
+- Grab the latest release zip from the [releases section](https://github.com/modio/modio-ue-component-ui/releases) on GitHub and extract the contents to your project's `Plugins/ModioComponentUI` directory
+
+![get_latest_release](img/get_latest_release.png) ![get_latest_release2](img/get_latest_release2.png)
+
+:::note[Note on Zips]
+Always download the zip file attached to the release, as highlighted above. GitHub's automatically generated source zips do not include submodule dependencies and may not work.
+:::
+
+## Enabling the plugin
+
+Start the editor, open **Edit > Plugins**, and search for **Modio Component UI** under the **mod.io** category. Enable the plugin, then restart the editor when prompted.
+
+Alternatively, add the plugin to the `Plugins` array in your `.uproject` file:
+
+```json
+{
+	"Name": "ModioComponentUI",
+	"Enabled": true
+}
+```
+
+Once enabled, the plugin's settings are available under **Edit > Project Settings > Plugins > mod.io UI**, with editor-only settings under **Edit > Project Settings > Plugins > mod.io UI Editor**.
+
+## Referencing the plugin from C++
+
+If your game code uses Component UI types such as `UModioUISubsystem`, add the `ModioUICore` and `ModioUI` modules to your game module's `*.Build.cs` file:
+
+```csharp
+PublicDependencyModuleNames.AddRange(new string[] { "Modio", "ModioUICore", "ModioUI" });
+```
+
+Blueprint-only projects do not need this step.
+
+## Finding the Template UI
+
+The Template UI is shipped as plugin content. To see it in the Content Browser, open the Content Browser **Settings** menu and enable **Show Plugin Content**.
+
+The main UGC browser widget is located at:
+
+`Plugins/ModioComponentUI/Content/UI/Templates/Default/WBP_ModioModBrowser`
+
+:::warning[Register your interfaces]
+Before using Component UI or the Template UI in your game, register a portal interface and, if you use the session browser, a session management interface. See the [Component UI Framework](/unreal/component-ui) overview for details.
+:::
+
+## Next steps
+
+Now you've installed Component UI, learn about the [Component UI Framework](/unreal/component-ui), or explore the ready-made [Template UI](/unreal/template-ui).

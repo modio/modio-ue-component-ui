@@ -10,6 +10,7 @@
 
 #include "UI/Templates/Default/Dialogs/ModioModCollectionDetailsDialog.h"
 
+#include "Core/ModioModCollectionInfoUI.h"
 #include "UI/Interfaces/IModioModCollectionInfoUIDetails.h"
 #include "UI/Templates/Default/Commands/ModioUIDisplayFilteredModCollectionsCommand.h"
 #include "UI/Templates/Default/Commands/ModioUIToggleModCollectionFollowedCommand.h"
@@ -73,6 +74,12 @@ GetMoreOptionsMenuWidget_Implementation() const
 
 TScriptInterface<IModioUIClickableWidget> UModioModCollectionDetailsDialog::
 GetCloseDialogButtonWidget_Implementation() const
+{
+	return nullptr;
+}
+
+TScriptInterface<IModioUIClickableWidget> UModioModCollectionDetailsDialog::
+GetReportButtonWidget_Implementation() const
 {
 	return nullptr;
 }
@@ -233,8 +240,25 @@ void UModioModCollectionDetailsDialog::NativeOnModCollectionModsRequestCompleted
 	TOptional<FModioModInfoList> Mods)
 {
 	IModioUIModCollectionInfoReceiver::NativeOnModCollectionModsRequestCompleted(CollectionID, ErrorCode, Mods);
-	if (!ErrorCode && Mods.IsSet() &&
-	    GetCollectionModsListViewWidget())
+	if (ErrorCode || !Mods.IsSet() || CollectionID != BoundModCollectionInfo.Id)
+	{
+		return;
+	}
+
+	// The collection's mod count includes mods that are unavailable (hidden, deleted or not on this platform), but the
+	// mods endpoint only returns available ones. Store the available count so widgets can show it via
+	// GetAvailableModCount
+	const int64 AvailableModCount = Mods->GetTotalResultCount();
+	UModioModCollectionInfoUI* CollectionInfoUI = Cast<UModioModCollectionInfoUI>(DataSource);
+	if (CollectionInfoUI && CollectionInfoUI->AvailableModCount != AvailableModCount)
+	{
+		CollectionInfoUI->AvailableModCount = AvailableModCount;
+		// Re-apply the data source so every widget that shows the count picks up the new value
+		Execute_SetDataSource(this, CollectionInfoUI);
+		return;
+	}
+
+	if (GetCollectionModsListViewWidget())
 	{
 		IModioUIModListViewInterface::Execute_SetModsFromModInfoList(
 			ModioUI::GetInterfaceWidgetChecked(GetCollectionModsListViewWidget()), Mods.GetValue(), false);

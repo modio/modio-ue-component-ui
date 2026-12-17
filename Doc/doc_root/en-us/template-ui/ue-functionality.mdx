@@ -20,6 +20,7 @@ This guide covers:
 * [Reporting](#reporting)
 * [Keyboard & mouse inputs](#keyboard--mouse-inputs)
 * [Marketplace features](#marketplace-features)
+* [Multiplayer features](#multiplayer-features)
 * [Next steps](#next-steps)
 
 ## UGC Browser
@@ -176,6 +177,83 @@ When prompted to buy more Tokens on PlayStation, Switch or Steam, the Template U
 All token pack purchases will sync with the user's account and update their total tokens immediately.
 
 ![marketplace features](img/feature_marketplace_7.png)
+
+## Multiplayer Features
+Template UI contains some optional widgets to handle UGC surrounding online sessions. It is designed to work with an `IModioUISessionManagementProvider` to handle sessions.
+
+### Session Management Provider
+Component UI includes a default implementation, `UModioUIDefaultSessionManagementProvider`, which uses Unreal's Online Subsystem session interface. For most projects with a configured Online Subsystem, the Session Browser can be used with minimal setup:
+
+1. Create an instance of `UModioUIDefaultSessionManagementProvider` (or your own subclass) and keep a strong reference to it, for example as a `UPROPERTY` on a subsystem.
+2. Configure its properties as required:
+
+<RefTable colWidths={['30%', '70%']} stripes="odd">
+| | |
+|-|-|
+|**LobbyMapName**|The map to travel to (as a listen server) after successfully creating a session.|
+|**DefaultNumPublicConnections**|Max players used when the session settings do not specify one.|
+|**MaxSearchResults**|Maximum number of sessions returned when searching.|
+|**SearchTimeoutInSeconds**|How long to wait for a session search before it times out.|
+</RefTable>
+
+3. Register it with `UModioUISubsystem::SetSessionManagementProvider`.
+
+The default provider advertises the UGC installed by the host in the session settings, and the Session Browser reads this back on clients to show which UGC is required to join.
+
+If you need custom behaviour (for example, a different matchmaking backend, extra session settings, or test data), subclass `UModioUIDefaultSessionManagementProvider` and override the relevant `_Implementation` functions, or implement `IModioUISessionManagementProvider` from scratch in C++ or Blueprint. The [Action RPG sample](/unreal/modio-action-rpg/modio-plugin-integration#session-browser) demonstrates subclassing the default provider to add fake sessions for testing.
+
+```cpp
+#include "ModioUISubsystem.h"
+#include "UI/ModioUIDefaultSessionManagementProvider.h"
+
+void UMyGameSubsystem::RegisterSessionProvider()
+{
+	if (UModioUISubsystem* ModioUISubsystem = GEngine->GetEngineSubsystem<UModioUISubsystem>())
+	{
+		// Use your own subclass here if you need custom behaviour
+		UModioUIDefaultSessionManagementProvider* Provider =
+			NewObject<UModioUIDefaultSessionManagementProvider>(this);
+
+		Provider->LobbyMapName = TEXT("MyLobbyMap");
+		Provider->DefaultNumPublicConnections = 8;
+
+		ModioUISubsystem->SetSessionManagementProvider(Provider);
+	}
+}
+```
+
+`UModioUISubsystem` holds a reference to the registered provider, so it will not be garbage collected while registered.
+
+:::note
+The default provider requires a working Online Subsystem (e.g. Steam, EOS) that supports sessions. With the Null subsystem, sessions are only discoverable on LAN.
+:::
+
+### Session Browser
+The **Session Browser** is the main screen for users to view and interact with sessions and the UGC installed for those sessions. 
+
+It has a session list that users can use to view and join sessions. When selecting a session in the list, the Session Browser will display some basic information about that session, including a basic list of the installed UGC.
+
+The Session Browser also has basic functionality to create a session with a name, although this implementation should be customized for your own case.
+
+![session browser](img/sessionbrowser_1.png)
+
+### Session Pre-Join Dialog
+The **Session Pre-Join Dialog** shows users information about the session, and all the UGC installed on it. It gives the users the ability to view the UGC before deciding to join the session, with the option to install each individual UGC temporarily (default option) or subscribe to it.
+
+The information displayed about the session includes the session name, description, player count, max players, ping, and UGC count. 
+
+It displays a list of all UGC installed on the session in a UGC list, along with the amount of UGC installed vs total UGC, and the total space that will be required to install the UGC.
+
+![session browser](img/sessionbrowser_joindialog.png)
+
+### Session UGC Tile
+The **Session UGC Tile** is a modified version of the **UGC Tile** that is used in the **Session Pre-Join Dialog** UGC list. It displays the basic information for the UGC including the thumbnail, name, some metrics, and its current state. It has a dropdown menu button that allows a user to queue that UGC for temporary installation, or subscription. The user's installation choice will be displayed as part of the tile's status.
+
+If there is an error with the UGC installation process, it will be displayed on the tile as its status, with an error icon. If any UGC encounters an error the user will be prevented from joining the session.
+
+If the session contains premium UGC that the user does not own, an error will be displayed informing the user that they must purchase the UGC before they can continue.
+
+![session browser](img/sessionbrowser_modtile.png)
 
 ## Next steps
 

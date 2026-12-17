@@ -20,8 +20,10 @@ public class ModioUICore : ModuleRules
 			"Modio",
 			"CommonUI",
 			"GameplayTags",
-			"HeadMountedDisplay"
-		});
+			"HeadMountedDisplay",
+            "OnlineSubsystem",
+            "OnlineSubsystemUtils"
+        });
 
 		if (Target.bBuildEditor)
 		{

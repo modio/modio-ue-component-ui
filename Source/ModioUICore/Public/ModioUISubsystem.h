@@ -29,9 +29,11 @@
 #include "UI/Interfaces/IModCollectionRatingStateProvider.h"
 #include "UI/Interfaces/IModRatingStateProvider.h"
 #include "UI/Interfaces/IModioModInfoUIDetails.h"
+#include "UI/Interfaces/IModioPlacementsUIDetails.h"
 #include "UI/Interfaces/IModioUIDialog.h"
 #include "UI/Interfaces/IModioUIInteractionFeedback.h"
 #include "UI/Interfaces/IModioUIModEnabledStateProvider.h"
+#include "UI/Interfaces/IModioUISessionManagementProvider.h"
 #include "UI/Interfaces/IUserFollowingListProvider.h"
 
 #include "ModioUISubsystem.generated.h"
@@ -124,6 +126,8 @@ DECLARE_DELEGATE_TwoParams(FOnModMonetizationSKUCacheUpdatedFast, FModioErrorCod
 DECLARE_MULTICAST_DELEGATE_TwoParams(FOnModMonetizationSKUCacheUpdated, FModioErrorCode,
 									 TOptional<TArray<FModioTokenPack>>);
 
+DECLARE_MULTICAST_DELEGATE_OneParam(FOnModSessionInstallQueueStateChanged, FModioModID);
+
 UENUM(BlueprintType)
 enum class EModioUIFeatureFlags : uint8
 {
@@ -187,6 +191,7 @@ protected:
 	friend class IModioUIModCollectionInfoReceiver;
 	friend class IModioUICollectionFollowStateChangedReceiver;
 	friend class IModioUIUserFollowingInfoReceiver;
+	friend class IModioUIModSessionInstallQueueStateChangedReceiver;
 
 #if WITH_EDITOR
 	// These test widgets are friends so they can manually trigger subsystem delegates to emit mock events for in-editor
@@ -208,6 +213,9 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UObject> UIInteractionFeedbackProvider;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UObject> SessionManagementProvider;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UObject> ModCollectionRatingStateProvider;
@@ -336,6 +344,9 @@ protected:
 	FOnGetUserWalletBalanceRequestCompleted OnGetUserWalletBalanceRequestCompleted;
 	void WalletBalanceRequestHandler(FModioErrorCode ErrorCode, TOptional<uint64> Balance);
 
+	FOnModSessionInstallQueueStateChanged OnModSessionInstallQueueStateChanged;
+	void ModSessionInstallQueueStateChangedHandler(FModioModID ModID);
+
 	FOnDisplayModDetails OnDisplayModDetails;
 	FOnDisplayModDetailsForID OnDisplayModDetailsForID;
 
@@ -345,6 +356,9 @@ protected:
 
 	// May be refactored into a map
 	TOptional<TArray<FModioTokenPack>> CachedSKUs;
+
+	// Number of widgets currently browsing the platform store, so the store icon is only hidden when the last one stops
+	int32 PlatformStoreBrowsingCount = 0;
 
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
@@ -380,6 +394,24 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|ModioUISubsystem")
 	void SetUIInteractionFeedbackProvider(
 		TScriptInterface<IModioUIInteractionFeedback> InUIInteractionFeedbackProvider);
+
+	/**
+	 * @docpublic
+	 * @brief Sets the provider object responsible for handling sessions for the Modio Server Browser
+	 *
+	 * @param InSessionManagementProvider - The object implementing the IModioUISessionManagementProvider interface
+	 */
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|ModioUISubsystem")
+	void SetSessionManagementProvider(TScriptInterface<IModioUISessionManagementProvider> InSessionManagementProvider);
+
+	/**
+	 * @docpublic
+	 * @brief Gets the provider object responsible for handling sessions for the Modio Server Browser
+	 *
+	 * @return The object implementing the IModioUISessionManagementProvider interface
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "mod.io|UI|ModioUISubsystem")
+	TScriptInterface<IModioUISessionManagementProvider> GetSessionManagementProvider();
 
 	/**
 	 * @docpublic
@@ -669,6 +701,18 @@ public:
 	void RequestLogoDownloadForModCollectionID(FModioModCollectionID ID,
 											   EModioLogoSize LogoSize = EModioLogoSize::Thumb320);
 
+	/**
+	 * @docpublic
+	 * @brief Downloads the logo for the specified ResourceId.
+	 * Executes callbacks in implementations of IModioUIMediaDownloadCompletedReceiver
+	 *
+	 * @param ID - Resource ID for use in logo retrieval
+	 * @param LogoSize - Parameter indicating the size of logo that's required
+	 */
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|ModioUISubsystem")
+	void RequestLogoDownloadForResourceID(FModioResourceID ID,
+											   EModioLogoSize LogoSize = EModioLogoSize::Thumb320);
+
 	TOptional<FModioModTagOptions> GetTagOptionsList();
 
 	void GetTagOptionsListAsync();
@@ -930,11 +974,21 @@ public:
 	 * @docpublic
 	 * @brief Notifies the portal interface that the user is currently browsing products from the the platform store,
 	 * which may affect the behavior of certain UI elements.
+	 * Calls are reference counted, so every call with true must be paired with a call with false.
 	 *
 	 * @param bBrowsing - Whether the user is currently browsing products from the platform store.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|ModioUISubsystem")
 	void NotifyPlatformStoreBrowsing(bool bBrowsing);
+
+	/**
+	 * @docpublic
+	 * @brief Shows the platform's message that there are no products available to purchase, if the platform has one
+	 * (e.g. the PlayStation empty store dialog).
+	 * @return True if a platform message was shown, false otherwise
+	 */
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|ModioUISubsystem")
+	bool RequestShowPlatformStoreEmptyMessage();
 
 	/**
 	 * @docpublic
@@ -995,8 +1049,37 @@ public:
 
 	/**
 	 * @docpublic
+	 * @brief Requests the GameInfo for the current game and stores in it a cache
+	 *
+	 * @param Callback - The callback to be executed upon a successful retrieval
+	 */
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|ModioUISubsystem")
+	void RequestGameInfoWithHandler(FOnGetGameInfoDelegate Callback);
+
+	/**
+	 * @docpublic
+	 * @brief Returns the GameInfo previously cached by RequestGameInfoWithHandler, if any.
+	 *
+	 * @param bValid - Set to true if a cached GameInfo was available
+	 * @return The cached GameInfo, or an empty struct if none is cached
+	 */
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|ModioUISubsystem")
+	FModioGameInfo GetCachedGameInfo(bool& bValid) const;
+
+	/**
+	 * @docpublic
+	 * @brief Retrieves the set of ModQuery placements to display, each wrapped as a data binding object.
+	 *
+	 * @return Array of UObjects implementing IModioPlacementsUIDetails, one per placement
+	 */
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|ModioUISubsystem")
+	TArray<TScriptInterface<IModioPlacementsUIDetails>> GetFilterPlacements();
+
+	/**
+	 * @docpublic
 	 * @brief Unfollows the given Mod collection ID for the current user, executing the given callback upon completing
 	 * the unsubscribing.
+
 	 *
 	 * @param ID - The ModCollectionId of the Mod collection to unfollow.
 	 * @param DedicatedCallback - The callback to be executed upon a successful unfollow.
@@ -1041,6 +1124,7 @@ public:
 	 * @param ID - The ModCollectionId of the Mod Collection to unsubscribe from.
 	 * @param DedicatedCallback - The callback to be executed upon a successful unsubscription.
 	 */
+
 	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|ModioUISubsystem")
 	void RequestUnsubscribeFromModCollectionWithHandler(FModioModCollectionID ID,
 														FOnErrorOnlyDelegate DedicatedCallback);
@@ -1113,4 +1197,49 @@ private:
 	TMap<int64, EModioRating> ModCollectionRatingMap;
 	TOptional<FModioUserList> FollowedUsers;
 	TOptional<TArray<FModioModCollectionID>> FollowedModCollections;
+	TOptional<FModioGameInfo> CachedGameInfo;
+
+
+public:
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|ModioUISubsystem")
+	void QueueSessionModInstall(FModioModID ModID, bool bSubscribe);
+
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|ModioUISubsystem")
+	void UnqueueSessionModInstall(FModioModID ModID);
+
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|ModioUISubsystem")
+	void ClearQueuedSessionModInstalls();
+
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|ModioUISubsystem")
+	void StartInstallingSessionQueuedMods();
+
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "mod.io|UI|ModioUISubsystem")
+	bool IsModQueuedForSessionTempInstall(FModioModID ModID) const;
+
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "mod.io|UI|ModioUISubsystem")
+	bool IsModQueuedForSessionSubscribe(FModioModID ModID) const;
+
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "mod.io|UI|ModioUISubsystem")
+	const TSet<FModioModID>& GetQueuedSessionModTempInstalls() const
+	{
+		return QueuedSessionModTempInstalls;
+	}
+
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "mod.io|UI|ModioUISubsystem")
+	const TSet<FModioModID>& GetQueuedSessionModSubscriptions() const
+	{
+		return QueuedSessionModSubscriptions;
+	}
+
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "mod.io|UI|ModioUISubsystem")
+	bool GetIsInstallingSessionQueuedMods() const
+	{
+		return bIsInstallingSessionQueuedMods;
+	}
+
+protected:
+
+	TSet<FModioModID> QueuedSessionModTempInstalls;
+	TSet<FModioModID> QueuedSessionModSubscriptions;
+	bool bIsInstallingSessionQueuedMods = false;
 };

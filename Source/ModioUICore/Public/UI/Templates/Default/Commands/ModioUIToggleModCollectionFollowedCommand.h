@@ -57,18 +57,24 @@ protected:
 					IModioModCollectionInfoUIDetails::Execute_GetModCollectionID(DataSource);
 				Subsystem->ListUserFollowedModCollectionsAsync(
 					{}, FOnListFollowedModCollectionsDelegateFast::CreateLambda(
-							[&](FModioErrorCode ec, TOptional<FModioModCollectionInfoList> FollowedCollections) {
-								if (ec)
-								{
-									UE_LOG(ModioUICore, Error, TEXT("Failed to query collection follow state: \"%s\""),
-										   *ec.GetErrorMessage());
-									bIsFollowed = false;
-								}
-								else
-								{
-									bIsFollowed =
-										FollowedCollections.GetValue().GetRawList().Contains(CurrentCollectionID);
-								}
+						[WeakThis = TWeakObjectPtr<UModioUIToggleModCollectionFollowedCommand>(this),
+							CurrentCollectionID](FModioErrorCode ec,
+							                     TOptional<FModioModCollectionInfoList> FollowedCollections) {
+							if (!WeakThis.Get())
+							{
+								return;
+							}
+							if (ec)
+							{
+								UE_LOG(ModioUICore, Error, TEXT("Failed to query collection follow state: \"%s\""),
+								       *ec.GetErrorMessage());
+								WeakThis.Get()->bIsFollowed = false;
+							}
+							else
+							{
+								WeakThis.Get()->bIsFollowed =
+									FollowedCollections.GetValue().GetRawList().Contains(CurrentCollectionID);
+							}
 							}));
 			}
 		}

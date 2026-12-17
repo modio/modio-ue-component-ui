@@ -103,7 +103,11 @@ protected:
 	//~ End ITypedUMGListView Interface
 
 	void NotifySelectionChanged(UObject* SelectedItem);
-	
+
+	// Entries only detect selection changes on tick, so entries released by RegenerateAllEntries in the same frame as
+	// ClearSelection never get deselected. Notify them directly so they can clean up (e.g. clear bound actions).
+	void DeselectDisplayedEntries();
+
 	void TickFocus();
 	void OnUserFocusChanged(bool bNewFocus);
 	bool bHadAnyUserFocus = false;

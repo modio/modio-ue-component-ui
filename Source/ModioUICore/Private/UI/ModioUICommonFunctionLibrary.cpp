@@ -10,6 +10,7 @@
 
 #include "UI/ModioUICommonFunctionLibrary.h"
 #include "Components/TextBlock.h"
+
 #include "Core/ModioModDependencyUI.h"
 #include "Core/ModioPropertyOverrides.h"
 #include "Core/ModioUserUI.h"
@@ -78,7 +79,7 @@ FText UModioUICommonFunctionLibrary::FormatNumberWithSIUnit(int64 Value, const F
 	return FText::Format(FormatText, Args);
 }
 
-FText UModioUICommonFunctionLibrary::GetLocalizedTagCategory(const FModioModTagInfo& InTagInfo)
+FText UModioUICommonFunctionLibrary::GetLocalizedTagCategory(const FModioTagInfo& InTagInfo)
 {
 	if (UModioSubsystem* Subsystem = GEngine->GetEngineSubsystem<UModioSubsystem>())
 	{
@@ -151,7 +152,7 @@ UModioModTagOptionsUI* UModioUICommonFunctionLibrary::CreateBindableModTagOption
 	UModioModTagOptionsUI* BindableOptions = NewObject<UModioModTagOptionsUI>();
 	BindableOptions->Underlying = InRawOptions;
 	TArray<UModioModTagInfoUI*> BoundTagCategories;
-	for (const FModioModTagInfo& CurrentTagCategory : UModioModTagOptionsLibrary::GetTags(InRawOptions))
+	for (const FModioTagInfo& CurrentTagCategory : UModioModTagOptionsLibrary::GetTags(InRawOptions))
 	{
 		BoundTagCategories.Add(CreateBindableModTagInfo(CurrentTagCategory));
 	}
@@ -159,7 +160,7 @@ UModioModTagOptionsUI* UModioUICommonFunctionLibrary::CreateBindableModTagOption
 	return BindableOptions;
 }
 
-UModioModTagInfoUI* UModioUICommonFunctionLibrary::CreateBindableModTagInfo(const FModioModTagInfo& InRawTagInfo)
+UModioModTagInfoUI* UModioUICommonFunctionLibrary::CreateBindableModTagInfo(const FModioTagInfo& InRawTagInfo)
 {
 	UModioModTagInfoUI* BindableTagInfo = NewObject<UModioModTagInfoUI>();
 	BindableTagInfo->Underlying = InRawTagInfo;
@@ -293,6 +294,70 @@ UModioModInfoUI* UModioUICommonFunctionLibrary::CreateBindableModInfo(const FMod
 	UModioModInfoUI* BindableMod = NewObject<UModioModInfoUI>();
 	BindableMod->Underlying = InModInfo;
 	return BindableMod;
+}
+
+UModioPlacementsUI* UModioUICommonFunctionLibrary::CreateBindablePlacement(const FModioPlacement& InPlacement)
+{
+	UModioPlacementsUI* ModioPlacementsUI = NewObject<UModioPlacementsUI>();
+	ModioPlacementsUI->Underlying = InPlacement;
+	return ModioPlacementsUI;
+}
+
+UModioPlacementsUI* UModioUICommonFunctionLibrary::CreateBindablePlacementFromPreset(
+	const FModioPresetFilterParams& InPresetFilter, int32 Index)
+{
+	UModioPlacementsUI* ModioPlacementsUI = NewObject<UModioPlacementsUI>();
+
+	ModioPlacementsUI->Underlying.Name = InPresetFilter.PresetName.ToString();
+	ModioPlacementsUI->Underlying.DisplayPosition = Index;
+	ModioPlacementsUI->Underlying.Total = InPresetFilter.Count;
+	ModioPlacementsUI->Underlying.Type = EModioPlacementType::Filters;
+	ModioPlacementsUI->Underlying.ID = Index;
+	ModioPlacementsUI->Underlying.Filters = InPresetFilter.ToFilterParams();
+	ModioPlacementsUI->Underlying.bEnabled = true;
+	ModioPlacementsUI->Underlying.NameLocalized = InPresetFilter.PresetName.ToString();
+	ModioPlacementsUI->Underlying.Size = static_cast<EModioPlacementSize>(InPresetFilter.DisplaySize);
+
+
+	return ModioPlacementsUI;
+}
+
+TArray<UModioPlacementsUI*> UModioUICommonFunctionLibrary::CreateBindablePlacementArrayFromList(
+	const TArray<FModioPlacement>& InPlacementArray)
+{
+	TArray<UModioPlacementsUI*> ResultArray;
+	Algo::Transform(InPlacementArray, ResultArray, &CreateBindablePlacement);
+	return ResultArray;
+}
+
+TArray<UModioPlacementsUI*> UModioUICommonFunctionLibrary::CreateBindablePlacementArrayFromPresetList(
+	const TArray<FModioPresetFilterParams>& InPresetFilterArray)
+{
+	TArray<UModioPlacementsUI*> ResultArray;
+	int Index = 0;
+	for (const FModioPresetFilterParams& InPresetFilter : InPresetFilterArray)
+	{
+		ResultArray.Add(CreateBindablePlacementFromPreset(InPresetFilter, ++Index));
+	}
+	return ResultArray;
+}
+
+FModioFilterParams UModioUICommonFunctionLibrary::PlacementToFilterParams(
+	const TScriptInterface<IModioPlacementsUIDetails>& Placement, bool& bSuccess)
+{
+	UObject* PlacementObject = Placement.GetObject();
+	if (!PlacementObject || IModioPlacementsUIDetails::Execute_GetPlacementType(PlacementObject) !=
+	    EModioPlacementType::Filters)
+	{
+		bSuccess = false;
+		return FModioFilterParams();
+	}
+
+	bSuccess = true;
+	FModioFilterParams Filter = IModioPlacementsUIDetails::Execute_GetPlacementFilter(PlacementObject);
+	const int64 Total = IModioPlacementsUIDetails::Execute_GetTotal(PlacementObject);
+
+	return Filter.IndexedResults(0, static_cast<uint64>(Total));
 }
 
 TArray<UModioModInfoUI*> UModioUICommonFunctionLibrary::CreateBindableModInfoArrayFromList(

@@ -15,6 +15,7 @@
 #include "UI/Interfaces/IModioModInfoUIDetails.h"
 #include "UI/Interfaces/IModioUIHasTextWidget.h"
 #include "UI/Interfaces/IModioFocusableWidget.h"
+#include "UI/Interfaces/IModioReportInfoUIDetails.h"
 
 #include "ModioDefaultCarouselModListView.generated.h"
 
@@ -43,7 +44,7 @@ protected:
 };
 
 UCLASS()
-class MODIOUICORE_API UItemSourceItemWrapper : public UObject, public IModioModInfoUIDetails
+class MODIOUICORE_API UItemSourceItemWrapper : public UObject, public IModioModInfoUIDetails, public IModioReportInfoUIDetails
 {
 	GENERATED_BODY()
 public:
@@ -59,6 +60,13 @@ public:
 
 	UPROPERTY()
 	TObjectPtr<UObject> UnderlyingItem = nullptr;
+
+protected:
+	//~ Begin IModioReportInfoUIDetails Interface
+	virtual void GetName_Implementation(FString& Name, bool& bSuccess) override;
+	virtual void GetVersion_Implementation(FString& Version, bool& bSuccess) override;
+	virtual void GetResourceID_Implementation(FModioResourceID& ResourceID, bool& bSuccess) override;
+	//~ End IModioReportInfoUIDetails Interface
 };
 
 UCLASS()
@@ -155,6 +163,8 @@ protected:
 
 	UWidget* HandleItemNavigation(UWidget* Widget, EUINavigation InNavigation);
 
+	UWidget* NavigateFromItem(UObject* CurrentItem, EUINavigation InNavigation);
+
 public:
 	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|Mod Carousel")
 	UWidget* NavigateInDirection(EUINavigation InNavigation);
@@ -193,6 +203,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "mod.io|UI|Mod Carousel", meta = (BlueprintProtected))
 	float MinimumLoopingTiles = 20;
 
+	// How many minimum tiles we should generate before showing the view more button
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "mod.io|UI|Mod Carousel", meta = (BlueprintProtected))
+	float MinimumTilesForViewMore = 10;
+
 	// If we should loop tiles or not
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "mod.io|UI|Mod Carousel", meta = (BlueprintProtected))
 	bool bLoopTiles = true;
@@ -221,6 +235,7 @@ protected:
 	int32 OffscreenResetFrameCount = 5;
 
 	float CalculateBackPaddingWidth() const;
+	float GetMaxScrollOffset() const;
 
 	FText PresetName = FText::GetEmpty();
 
@@ -263,6 +278,10 @@ public:
 
 	bool ShouldHaveViewMoreButton() const;
 
+	bool IsLoadedAndEmpty() const;
+
 protected:
 	friend class UItemWidgetNavigationHandler;
+
+	bool bHasReceivedListItems = false;
 };

@@ -33,6 +33,7 @@ class MODIOUICORE_API UModioDefaultModTile : public UModioUIComponentBase,
 											 public IUserObjectListEntry
 {
 	GENERATED_BODY()
+
 protected:
 	bool bEmitClickEvents = true;
 	/**
@@ -108,6 +109,8 @@ protected:
 	virtual void EnableClick_Implementation() override;
 
 	virtual void DisableClick_Implementation() override;
+
+	virtual void SimulateClick_Implementation(UObject* ClickContext) override;
 
 	virtual void AddHoverStateChangedHandler_Implementation(const FModioHoverableOnHoverStateChanged& Handler) override;
 

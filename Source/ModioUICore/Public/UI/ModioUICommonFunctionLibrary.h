@@ -23,6 +23,8 @@
 #include "Types/ModioModTagOptions.h"
 #include "Types/ModioReportParams.h"
 #include "Engine.h"
+#include "Core/ModioPlacementsUI.h"
+#include "Types/ModioPlacement.h"
 
 #include "ModioUICommonFunctionLibrary.generated.h"
 
@@ -80,7 +82,7 @@ public:
 	/// @param InTagInfo The tag info from which to localize the category
 	/// @return The localized category name
 	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|Localization")
-	static FText GetLocalizedTagCategory(const FModioModTagInfo& InTagInfo);
+	static FText GetLocalizedTagCategory(const FModioTagInfo& InTagInfo);
 
 	/// @brief Localizes the specified tag value
 	/// @param InTagLocalizationData The tag localization data from which to localize the tag value
@@ -153,12 +155,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|Utilities|Data Binding")
 	static UModioModTagOptionsUI* CreateBindableModTagOptions(const FModioModTagOptions& InRawOptions);
 
-	/// @brief Creates a data-bindable UObject wrapper around a FModioModTagInfo struct (aka a tag category), including
+	/// @brief Creates a data-bindable UObject wrapper around a FModioTagInfo struct (aka a tag category), including
 	/// child UObjects that are data-bindable wrappers for individual tags
 	/// @param InRawTagInfo The struct containing tag data to bind to
 	/// @return UObject wrapper suitable for use as a DataSource
 	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|Utilities|Data Binding")
-	static UModioModTagInfoUI* CreateBindableModTagInfo(const FModioModTagInfo& InRawTagInfo);
+	static UModioModTagInfoUI* CreateBindableModTagInfo(const FModioTagInfo& InRawTagInfo);
 
 	/// @brief Creates a data-bindable UObject wrapper around an individual mod tag value
 	/// @param InTagLocalizationData The tag value to make bindable
@@ -202,6 +204,48 @@ public:
 	/// @return UObject suitable for use as a DataSource
 	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|Utilities|Data Binding")
 	static UModioModInfoUI* CreateBindableModInfo(const FModioModInfo& InModInfo);
+
+	/// @brief Creates a data-bindable UObject wrapper around an individual placement value
+	/// @param InPlacement The Placement to wrap
+	/// @return UObject suitable for use as a DataSource
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|Utilities|Data Binding")
+	static UModioPlacementsUI* CreateBindablePlacement(const FModioPlacement& InPlacement);
+
+
+	/// @brief Creates a data-bindable UObject wrapper around an individual Preset Filter value
+	/// @param InPresetFilter The Placement to wrap
+	/// @param Index Position of the preset in the source array, used as the display position
+	/// @return UObject suitable for use as a DataSource
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|Utilities|Data Binding")
+	static UModioPlacementsUI* CreateBindablePlacementFromPreset(const FModioPresetFilterParams& InPresetFilter,
+	                                                             int32 Index);
+
+
+	/// @brief Creates an array of data-bindable UObject wrappers around an individual placement value
+	/// @param InPlacementArray The Placement to wrap
+	/// @return Array of UObjects suitable for use as a DataSource
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|Utilities|Data Binding")
+	static TArray<UModioPlacementsUI*> CreateBindablePlacementArrayFromList(
+		const TArray<FModioPlacement>& InPlacementArray);
+
+
+	/// @brief Creates an array of data-bindable UObject wrappers around an individual Preset Filter value
+	/// @param InPresetFilterArray The Placement to wrap
+	/// @param Index Position of the preset in the source array, used as the display position
+	/// @return Array of UObjects suitable for use as a DataSource
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|Utilities|Data Binding")
+	static TArray<UModioPlacementsUI*> CreateBindablePlacementArrayFromPresetList(
+		const TArray<FModioPresetFilterParams>& InPresetFilterArray);
+
+	/// @brief Builds the concrete filter parameters a placement should query mods with, ready to pass to
+	/// RequestListAllMods. Maps the placement's structured filter (sort/direction/revenue) onto FModioFilterParams and
+	/// uses the placement's total as the requested result count.
+	/// @param Placement The placement data binding to resolve
+	/// @param bSuccess Mutable bool to see if the placement can be resolved to a PresetFilter
+	/// @return The resolved filter parameters (empty params if the placement is null)
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "mod.io|UI|Placements")
+	static FModioFilterParams PlacementToFilterParams(const TScriptInterface<IModioPlacementsUIDetails>& Placement,
+	                                                  bool& bSuccess);
 
 	/// @brief Creates an array of data-bindable UObject wrappers around mod infos coming from a
 	/// FModioModInfoList

@@ -13,6 +13,7 @@
 #include "Engine/DataTable.h"
 #include "Materials/Material.h"
 #include "Types/ModioFilterParams.h"
+#include "Types/ModioPlacement.h"
 
 #include "ModioUISettings.generated.h"
 
@@ -23,7 +24,7 @@ class MODIOUICORE_API UModioUISettings : public UObject
 
 public:
 	UModioUISettings();
-	
+
 	UPROPERTY(BlueprintReadOnly, EditAnywhere, Config, Category = "modio UI")
 	TSoftObjectPtr<UDataTable> ColorsTable;
 
@@ -43,7 +44,6 @@ public:
 	TSoftObjectPtr<UMaterial> FakeCaretMaterial;
 
 protected:
-
 	/**
 	 * Named sets of filter parameters for use in the default mod browser when the marketplace is disabled
 	 */
@@ -56,8 +56,19 @@ protected:
 	UPROPERTY(EditDefaultsOnly, config, Category = "UI Configuration")
 	TArray<FModioPresetFilterParams> MarketplaceEnabledPresetNamedFilters;
 
-public:
+	/**
+	 * Sets of placements for use in the default mod browser when the marketplace is disabled
+	 */
+	UPROPERTY(EditDefaultsOnly, config, Category = "UI Configuration")
+	TArray<FModioPlacement> Placements;
 
+	/**
+	 * Maps a placement's display size onto the widget class used to present that placement in the mod browser
+	 */
+	UPROPERTY(EditDefaultsOnly, config, Category = "UI Configuration")
+	TMap<EModioPlacementSize, TSoftClassPtr<UWidget>> PlacementSizeWidgets;
+
+public:
 	/**
 	 * Get the correct filters based on whether the marketplace is enabled or not
 	 */
@@ -78,4 +89,16 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "UI Configuration")
 	static FModioPresetFilterParams GetDefaultCollectionsFilter();
+
+	/**
+	 * Get the correct placements based on whether the marketplace is enabled or not
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "UI Configuration")
+	static const TArray<FModioPlacement>& GetPlacements();
+
+	/**
+	 * Get the widget class configured to present a placement of the given display size
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category = "UI Configuration")
+	static TSoftClassPtr<UWidget> GetPlacementWidgetClassForSize(EModioPlacementSize Size);
 };

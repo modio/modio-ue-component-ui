@@ -34,6 +34,8 @@ protected:
 	virtual void AddCommandListBuilder_Implementation(const FModioCommandListBuilder& Builder) override;
 	virtual void RemoveCommandListBuilder_Implementation(const FModioCommandListBuilder& Builder) override;
 	virtual void RebuildCommandList_Implementation() override;
+	virtual void AddCommandSelectedHandler_Implementation(const FModioCommandSelected& Handler) override;
+	virtual void RemoveCommandSelectedHandler_Implementation(const FModioCommandSelected& Handler) override;
 	//~ End IModioUICommandMenu Interface
 
 	//~ Begin IModioUIDataSourceWidget Interface
@@ -59,4 +61,19 @@ protected:
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|UI|Popup Command Menu|Widget Getters",
 			  meta = (BlueprintProtected))
 	TScriptInterface<IModioUICommandMenu> GetCommandMenuWidget() const;
+
+	/**
+	 * @brief Called when a command is selected by the user
+	 * @param SelectedCommandObject The command object that was selected
+	 */
+	UFUNCTION(BlueprintNativeEvent, meta = (BlueprintProtected))
+	void OnCommandSelected(UObject* SelectedCommandObject);
+
+	/**
+	* @brief If true, the popup command menu will close when a command is selected. If false, the menu will remain open until closed another way.
+	*/
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "mod.io|UI|Popup Command Menu", meta = (BlueprintProtected))
+	bool bCloseOnCommandSelected = false;
+
+	virtual void OnCommandSelected_Implementation(UObject* SelectedCommandObject);
 };

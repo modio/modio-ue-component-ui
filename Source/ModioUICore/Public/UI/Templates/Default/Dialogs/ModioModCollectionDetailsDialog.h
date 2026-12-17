@@ -79,6 +79,10 @@ protected:
 		Category = "mod.io|UI|Mod Collection Details Dialog|Widget Getters",
 		meta = (BlueprintProtected))
 	TScriptInterface<IModioUIClickableWidget> GetCloseDialogButtonWidget() const;
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent,
+		Category = "mod.io|UI|Mod Collection Details Dialog|Widget Getters",
+		meta = (BlueprintProtected))
+	TScriptInterface<IModioUIClickableWidget> GetReportButtonWidget() const;
 
 	// Text labels
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent,

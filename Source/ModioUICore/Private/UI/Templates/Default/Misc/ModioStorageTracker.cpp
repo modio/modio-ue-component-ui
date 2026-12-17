@@ -21,6 +21,7 @@ void UModioStorageTracker::NativePreConstruct()
 	IModioUIModManagementEventReceiver::Register<UModioStorageTracker>();
 	RefreshData();
 }
+
 void UModioStorageTracker::NativeOnModManagementEvent(FModioModManagementEvent Event)
 {
 	IModioUIModManagementEventReceiver::NativeOnModManagementEvent(Event);
@@ -40,23 +41,67 @@ void UModioStorageTracker::NativeOnModManagementEvent(FModioModManagementEvent E
 			break;
 	}
 }
+
 void UModioStorageTracker::RefreshData()
 {
-	if (UModioSubsystem* Subsystem = GEngine->GetEngineSubsystem<UModioSubsystem>())
+	UModioSubsystem* Subsystem = GEngine->GetEngineSubsystem<UModioSubsystem>();
+	if (!Subsystem)
 	{
-		const FModioStorageInfo StorageInfo = Subsystem->QueryStorageInfo();
-		const FModioUnsigned64 TotalSize =
-			StorageInfo.GetSpace(EModioStorageLocation::Local, EModioStorageUsage::Consumed);
+		return;
+	}
 
-		if (UWidget* TextWidget = ModioUI::GetInterfaceWidgetChecked(GetStorageUsedTextWidget()))
+	const FModioStorageInfo StorageInfo = Subsystem->QueryStorageInfo();
+	const FModioUnsigned64 TotalSize = StorageInfo.GetSpace(EModioStorageLocation::Local, EModioStorageUsage::Consumed);
+
+	if (UWidget* TextWidget = ModioUI::GetInterfaceWidgetChecked(GetStorageUsedTextWidget()))
+	{
+		IModioUIHasTextWidget::Execute_SetWidgetText(
+			TextWidget,
+			UModioSDKLibrary::Filesize_ToString(int64(TotalSize.Underlying), 2, 2, EFileSizeUnit::Largest, true));
+	}
+
+	UWidget* StorageAvailableTextWidget = Cast<UWidget>(GetStorageAvailableTextWidget().GetObject());
+	UWidget* StorageAvailableContainerWidget = GetStorageAvailableContainerWidget();
+
+	if (!bShowAvailableStorage)
+	{
+		if (StorageAvailableTextWidget)
 		{
-			IModioUIHasTextWidget::Execute_SetWidgetText(
-				TextWidget,
-				UModioSDKLibrary::Filesize_ToString(int64(TotalSize.Underlying), 2, 2, EFileSizeUnit::Largest, true));
+			StorageAvailableTextWidget->SetVisibility(ESlateVisibility::Collapsed);
 		}
+		if (StorageAvailableContainerWidget)
+		{
+			StorageAvailableContainerWidget->SetVisibility(ESlateVisibility::Collapsed);
+		}
+		return;
+	}
+
+	if (StorageAvailableTextWidget)
+	{
+		StorageAvailableTextWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+		const FModioUnsigned64 AvailableSize =
+			StorageInfo.GetSpace(EModioStorageLocation::Local, EModioStorageUsage::Available);
+		IModioUIHasTextWidget::Execute_SetWidgetText(
+			StorageAvailableTextWidget,
+			UModioSDKLibrary::Filesize_ToString(int64(AvailableSize.Underlying), 2, 2, EFileSizeUnit::Largest, true));
+	}
+	if (StorageAvailableContainerWidget)
+	{
+		StorageAvailableContainerWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	}
 }
+
 TScriptInterface<IModioUIHasTextWidget> UModioStorageTracker::GetStorageUsedTextWidget_Implementation() const
+{
+	return 	nullptr;
+}
+
+TScriptInterface<IModioUIHasTextWidget> UModioStorageTracker::GetStorageAvailableTextWidget_Implementation() const
+{
+	return nullptr;
+}
+
+UWidget* UModioStorageTracker::GetStorageAvailableContainerWidget_Implementation() const
 {
 	return nullptr;
 }

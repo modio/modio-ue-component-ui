@@ -53,6 +53,7 @@ void UModioDefaultModCollectionTileView::NativeSetListItems(const TArray<UObject
 
 	// TODO: Ideally we only want to regenerate our entries if our in list is empty or not. In some places we do not
 	// guard against populating the view with the same data however so this is currently required to be called.
+	DeselectDisplayedEntries();
 	RegenerateAllEntries();
 }
 
@@ -80,6 +81,7 @@ void UModioDefaultModCollectionTileView::NativeSetObjects(const TArray<UObject*>
 
 	// TODO: Ideally we only want to regenerate our entries if our in list is empty or not. In some places we do not
 	// guard against populating the view with the same data however so this is currently required to be called.
+	DeselectDisplayedEntries();
 	RegenerateAllEntries();
 }
 
@@ -110,6 +112,7 @@ void UModioDefaultModCollectionTileView::SetValues_Implementation(const TArray<U
 	ClearListItems();
 	ClearSelection();
 	SetListItems(InValues);
+	DeselectDisplayedEntries();
 	RegenerateAllEntries();
 }
 
@@ -140,10 +143,7 @@ void UModioDefaultModCollectionTileView::ClearSelectedValues_Implementation()
 	{
 		// Sometimes the selection is not fully cleared by ClearSelection for the displayed entries
 		// so we need to manually clear the selection state for each displayed entry
-		for (UUserWidget* CurrentWidget : GetDisplayedEntryWidgets())
-		{
-			IUserListEntry::UpdateItemSelection(*CurrentWidget, false);
-		}
+		DeselectDisplayedEntries();
 	}
 	NotifySelectionChanged(nullptr);
 }
@@ -279,6 +279,14 @@ void UModioDefaultModCollectionTileView::OnSelectionChangedInternal(NullableItem
 	if (FirstSelectedItem && GetSelectedItems(SelectedItems) > 0 && SelectedItems.Contains(FirstSelectedItem))
 	{
 		LastSelectedIndex = GetIndexForItem(FirstSelectedItem);
+	}
+}
+
+void UModioDefaultModCollectionTileView::DeselectDisplayedEntries()
+{
+	for (UUserWidget* CurrentWidget : GetDisplayedEntryWidgets())
+	{
+		IUserListEntry::UpdateItemSelection(*CurrentWidget, false);
 	}
 }
 

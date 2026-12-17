@@ -260,6 +260,11 @@ void UModioDefaultModTile::EnableClick_Implementation()
 	bEmitClickEvents = true;
 }
 
+void UModioDefaultModTile::SimulateClick_Implementation(UObject* ClickContext)
+{
+	NotifyClicked();
+}
+
 void UModioDefaultModTile::RemoveClickedHandler_Implementation(const FModioClickableOnClicked& Handler)
 {
 	OnClicked.Remove(Handler);

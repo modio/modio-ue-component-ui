@@ -11,14 +11,15 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Types/ModioTokenPack.h"
 #include "UI/Interfaces/ModioTokenPackUIDetails.h"
 #include "UObject/NoExportTypes.h"
-#include "Types/ModioTokenPack.h"
 
 #include "ModioTokenPackUI.generated.h"
 
 /**
- * @brief Wrapper around FModioTokenPack when consumer needs UObject-representable data (e.g. for UMG as a list item or data source)
+ * @brief Wrapper around FModioTokenPack when consumer needs UObject-representable data (e.g. for UMG as a list item or
+ * data source)
  */
 UCLASS(BlueprintType, Category = "mod.io|UI|ModioTokenPackUI")
 class MODIOUICORE_API UModioTokenPackUI : public UObject, public IModioTokenPackUIDetails
@@ -27,15 +28,44 @@ class MODIOUICORE_API UModioTokenPackUI : public UObject, public IModioTokenPack
 
 protected:
 	//~ Begin IModioTokenPackUIDetails Interface
-	virtual FModioTokenPack GetFullTokenPack_Implementation()
-	{
-		return Underlying;
-	}
+	virtual FModioTokenPack GetFullTokenPack_Implementation() override
+	{ return Underlying; }
 
-	virtual FModioTokenPackID GetTokenPackID_Implementation()
-	{
-		return Underlying.GetId();
-	}
+	virtual FText GetTitle_Implementation() const override
+	{ return Underlying.GetTitle(); }
+
+	virtual FText GetDescription_Implementation() const override
+	{ return Underlying.GetDescription(); }
+
+	virtual FText GetLongDescription_Implementation() const override
+	{ return Underlying.GetLongDescription(); }
+
+	virtual FText GetRegularPrice_Implementation() const override
+	{ return Underlying.GetRegularPrice(); }
+
+	virtual FText GetTokenPackDisplayPrice_Implementation() const override
+	{ return Underlying.GetDisplayPrice(); }
+
+	virtual int64 GetNumericPrice_Implementation() const override
+	{ return Underlying.GetNumericPrice(); }
+
+	virtual FString GetCurrencyCode_Implementation() const override
+	{ return Underlying.GetCurrencyCode(); }
+
+	virtual FDateTime GetReleaseDate_Implementation() const override
+	{ return Underlying.GetReleaseDate(); }
+
+	virtual FDateTime GetExpirationDate_Implementation() const override
+	{ return Underlying.GetExpirationDate(); }
+
+	virtual bool IsPurchasable_Implementation() const override
+	{ return Underlying.IsPurchasable(); }
+
+	virtual TMap<FString, FString> GetFields_Implementation() const override
+	{ return Underlying.GetFields(); }
+
+	virtual FModioTokenPackID GetModioId_Implementation() const override
+	{ return Underlying.GetModioId(); }
 	//~ End IModioTokenPackUIDetails Interface
 
 public:

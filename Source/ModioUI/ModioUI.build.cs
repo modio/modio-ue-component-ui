@@ -35,7 +35,7 @@ public class ModioUI : ModuleRules
 			"DeveloperSettings",
 			"HTTP",
 			"InputCore"
-		});
+        });
 
 		if (Target.Version.MajorVersion >= 5 && Target.Version.MinorVersion >= 0)
 		{

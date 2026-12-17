@@ -74,6 +74,11 @@ void UModioModTagSelectorEntry::DisableClick_Implementation()
 	bAllowClick = false;
 }
 
+void UModioModTagSelectorEntry::SimulateClick_Implementation(UObject* ClickContext)
+{
+	NotifyClicked();
+}
+
 void UModioModTagSelectorEntry::SetWidgetText_Implementation(const FText& DisplayText)
 {
 	if (GetTagLabelWidget().GetObject())

@@ -110,6 +110,8 @@ protected:
 
 	virtual void DisableClick_Implementation() override;
 
+	virtual void SimulateClick_Implementation(UObject* ClickContext) override;
+
 	virtual void NativePreConstruct() override;
 
 	virtual void AddSelectedStateChangedHandler_Implementation(const FModioSelectableOnSelectionChanged& Handler) override;

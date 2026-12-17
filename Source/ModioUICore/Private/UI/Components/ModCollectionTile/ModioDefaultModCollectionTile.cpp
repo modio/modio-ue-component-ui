@@ -163,6 +163,11 @@ void UModioDefaultModCollectionTile::DisableClick_Implementation()
 	bEmitClickEvents = false;
 }
 
+void UModioDefaultModCollectionTile::SimulateClick_Implementation(UObject* ClickContext)
+{
+	NotifyClicked();
+}
+
 void UModioDefaultModCollectionTile::AddHoverStateChangedHandler_Implementation(
 	const FModioHoverableOnHoverStateChanged& Handler)
 {

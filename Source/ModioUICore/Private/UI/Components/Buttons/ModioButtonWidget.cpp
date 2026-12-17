@@ -119,6 +119,11 @@ void UModioButtonWidget::DisableClick_Implementation()
 	SetIsInteractionEnabled(false);
 }
 
+void UModioButtonWidget::SimulateClick_Implementation(UObject* ClickContext)
+{
+	OnClicked.Broadcast(this);
+}
+
 void UModioButtonWidget::SetBoundAction_Implementation(const FDataTableRowHandle& InputActionRow)
 {
 	StoredInputActionRow = InputActionRow;

@@ -79,11 +79,14 @@ void UModioModInstallationStatusWidget::UpdateInternalStateFromModInfo(FModioMod
 {
 	if (UModioSubsystem* Subsystem = GEngine->GetEngineSubsystem<UModioSubsystem>())
 	{
+		TMap<FModioModID, FModioModCollectionEntry> TempMods = Subsystem->QueryTempModSet();
 		// Is the mod part of the user's subscriptions?
-		if (Subsystem->QueryUserSubscriptions().Contains(RelevantModInfo.ModId))
+		if (Subsystem->QueryUserSubscriptions().Contains(RelevantModInfo.ModId) ||
+			TempMods.Contains(RelevantModInfo.ModId))
 		{
 			// If so, is the mod already installed?
-			if (Subsystem->QueryUserInstallations(true).Contains(RelevantModInfo.ModId))
+			if (Subsystem->QueryUserInstallations(true).Contains(RelevantModInfo.ModId) ||
+				TempMods.Contains(RelevantModInfo.ModId))
 			{
 				// If so, display feedback based on whether the mod is enabled or not
 				UpdateInternalStateBasedOnModEnabledState(RelevantModInfo.ModId);

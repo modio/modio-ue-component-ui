@@ -13,14 +13,52 @@
 #include "ModioSubsystem.h"
 #include "ModioUISubsystem.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Internationalization/StringTableRegistry.h"
+#include "UI/Components/ComponentHelpers.h"
+#include "UI/Interfaces/IModioToggleableWidget.h"
+#include "UI/Interfaces/IModioModCollectionInfoUIDetails.h"
 #include "UI/Interfaces/IModioUIModCollectionListViewInterface.h"
+#include "UI/Templates/Default/Commands/ModioUISortModsCommand.h"
 #include "UI/Templates/Default/Dialogs/ModioModDetailsDialog.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(ModioModBrowser)
 
+namespace ModioModBrowserSort
+{
+	FModioSortOption MakeSortOption(const TCHAR* Key, EModioSortFieldType SortField)
+	{
+		FModioSortOption Option;
+		Option.DisplayName = FText::FromStringTable(
+			TEXT("/ModioComponentUI/UI/Data/ST_ModioModBrowserDefaultText.ST_ModioModBrowserDefaultText"), Key);
+		Option.SortField = SortField;
+		Option.Direction = EModioSortDirection::Descending;
+		return Option;
+	}
+} // namespace ModioModBrowserSort
+
+UModioModBrowser::UModioModBrowser(const FObjectInitializer& ObjectInitializer) : Super(ObjectInitializer)
+{
+	using namespace ModioModBrowserSort;
+	SortOptions = {MakeSortOption(TEXT("SortTrending"), EModioSortFieldType::DownloadsToday),
+				   MakeSortOption(TEXT("SortPopular"), EModioSortFieldType::DownloadsTotal),
+				   MakeSortOption(TEXT("SortRecent"), EModioSortFieldType::DateMarkedLive),
+				   MakeSortOption(TEXT("SortLastUpdated"), EModioSortFieldType::DateUpdated),
+				   MakeSortOption(TEXT("SortSubscriptions"), EModioSortFieldType::SubscriberCount)};
+}
+
 void UModioModBrowser::NativePreConstruct()
 {
 	Super::NativePreConstruct();
+
+	if (UWidget* MenuWidget = ModioUI::GetInterfaceWidgetChecked(GetSortMenuWidget()))
+	{
+		FModioCommandListBuilder SortCommandBuilderDelegate;
+		SortCommandBuilderDelegate.BindUFunction(
+			this, GET_FUNCTION_NAME_CHECKED_TwoParams(UModioModBrowser, PopulateSortCommands, TArray<UObject*>&,
+													  UObject*));
+		IModioUICommandMenu::Execute_AddCommandListBuilder(MenuWidget, SortCommandBuilderDelegate);
+	}
+	UpdateSortButtonLabel();
 
 	IModioUIModInfoReceiver::Register<UModioModBrowser>(EModioUIModInfoEventType::ListAllMods);
 	IModioUIModCollectionInfoReceiver::Register<UModioModBrowser>(
@@ -30,6 +68,7 @@ void UModioModBrowser::NativePreConstruct()
 	IModioUISubscriptionsChangedReceiver::Register<UModioModBrowser>();
 	IModioUIModCollectionInfoReceiver::Register<UModioModBrowser>(
 		EModioUIModCollectionInfoEventType::ListAllModCollections);
+	IModioUITokenPackReceiver::Register<UModioModBrowser>(EModioUITokenPackEventType::ListAllTokenPacks);
 }
 
 void UModioModBrowser::NativeConstruct()
@@ -39,6 +78,11 @@ void UModioModBrowser::NativeConstruct()
 	FSlateApplication::Get().OnFocusChanging().AddUObject(this, &UModioModBrowser::HandleFocusChanging);
 
 	UModioUISubsystem* UISubsystem = GEngine->GetEngineSubsystem<UModioUISubsystem>();
+	if (UISubsystem)
+	{
+		// Tag displays use the tag options to leave out hidden tags
+		UISubsystem->GetTagOptionsListAsync();
+	}
 	if (UISubsystem && UISubsystem->IsUGCFeatureEnabled(EModioUIFeatureFlags::Monetization))
 	{
 		UISubsystem->RequestListAllTokenPacks();
@@ -57,9 +101,83 @@ void UModioModBrowser::NativeDestruct()
 		UISubsystem->NotifyPlatformStoreBrowsing(false);
 	}
 
+	SetWalletStoreBrowsing(false);
+
 	FSlateApplication::Get().OnFocusChanging().RemoveAll(this);
 
 	Super::NativeDestruct();
+}
+
+void UModioModBrowser::SetCurrentView(EModioModBrowserState NewView)
+{
+	const bool bWasWalletView = CurrentView == EModioModBrowserState::WalletView;
+	CurrentView = NewView;
+	const bool bIsWalletView = CurrentView == EModioModBrowserState::WalletView;
+
+	if (bWasWalletView == bIsWalletView)
+	{
+		return;
+	}
+
+	// The wallet view lists platform store products, so the platform must know the user is browsing them (e.g. PS5
+	// requires the PlayStation Store icon to be shown during in-game browsing)
+	SetWalletStoreBrowsing(bIsWalletView);
+
+	if (bIsWalletView)
+	{
+		ShowStoreEmptyIfNeeded();
+	}
+}
+
+void UModioModBrowser::NativeOnListAllTokenPacksRequestCompleted(FModioErrorCode ErrorCode,
+																 TOptional<FModioTokenPackList> List)
+{
+	IModioUITokenPackReceiver::NativeOnListAllTokenPacksRequestCompleted(ErrorCode, List);
+
+	bTokenPacksAvailable = !ErrorCode && List.IsSet() && List->GetRawList().Num() > 0;
+
+	if (CurrentView == EModioModBrowserState::WalletView)
+	{
+		ShowStoreEmptyIfNeeded();
+	}
+}
+
+void UModioModBrowser::SetWalletStoreBrowsing(bool bBrowsing)
+{
+	if (bNotifiedWalletStoreBrowsing == bBrowsing)
+	{
+		return;
+	}
+
+	UModioUISubsystem* UISubsystem = GEngine->GetEngineSubsystem<UModioUISubsystem>();
+	if (!UISubsystem || !UISubsystem->IsUGCFeatureEnabled(EModioUIFeatureFlags::Monetization))
+	{
+		return;
+	}
+
+	bNotifiedWalletStoreBrowsing = bBrowsing;
+	UISubsystem->NotifyPlatformStoreBrowsing(bBrowsing);
+}
+
+void UModioModBrowser::ShowStoreEmptyIfNeeded()
+{
+	if (!bTokenPacksAvailable.IsSet() || bTokenPacksAvailable.GetValue())
+	{
+		return;
+	}
+
+	UModioUISubsystem* UISubsystem = GEngine->GetEngineSubsystem<UModioUISubsystem>();
+	if (!UISubsystem || !UISubsystem->IsUGCFeatureEnabled(EModioUIFeatureFlags::Monetization))
+	{
+		return;
+	}
+
+	// Only leave the wallet view on platforms that have an empty store message (e.g. PS5 R5051), so the user knows
+	// why. Other platforms keep showing the empty wallet view as before.
+	if (UISubsystem->RequestShowPlatformStoreEmptyMessage())
+	{
+		OnPlatformStoreEmpty();
+	}
 }
 
 void UModioModBrowser::HandleFocusChanging(const FFocusEvent& FocusEvent, const FWeakWidgetPath& FromWidgetPath,
@@ -71,7 +189,11 @@ void UModioModBrowser::HandleFocusChanging(const FFocusEvent& FocusEvent, const 
 		return;
 	}
 
-	OnNavigationFocusChanged();
+	const TSharedPtr<SWidget> BrowserWidget = GetCachedWidget();
+	if (BrowserWidget.IsValid() && ToWidgetPath.ContainsWidget(BrowserWidget.Get()))
+	{
+		OnNavigationFocusChanged();
+	}
 
 	UModioUISubsystem* ModioUISubsystem = GEngine->GetEngineSubsystem<UModioUISubsystem>();
 	if (!ModioUISubsystem)
@@ -486,4 +608,85 @@ FReply UModioModBrowser::NativeOnMouseMove(const FGeometry& InGeometry,
 		}
 	}
 	return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
+}
+
+TScriptInterface<IModioUICommandMenu> UModioModBrowser::GetSortMenuWidget_Implementation() const
+{
+	return SortMenu.Get();
+}
+
+TScriptInterface<IModioUIHasTextWidget> UModioModBrowser::GetSortButtonLabelWidget_Implementation() const
+{
+	UWidget* SortButtonWidget = GetWidgetFromName(TEXT("SortButton"));
+	if (SortButtonWidget && SortButtonWidget->GetClass()->ImplementsInterface(UModioUIHasTextWidget::StaticClass()))
+	{
+		return SortButtonWidget;
+	}
+	return nullptr;
+}
+
+void UModioModBrowser::UpdateSortButtonLabel()
+{
+	if (!SortOptions.IsValidIndex(SelectedSortOptionIndex))
+	{
+		return;
+	}
+	if (UWidget* LabelWidget = ModioUI::GetInterfaceWidgetChecked(GetSortButtonLabelWidget()))
+	{
+		IModioUIHasTextWidget::Execute_SetWidgetText(LabelWidget, SortOptions[SelectedSortOptionIndex].DisplayName);
+	}
+}
+
+void UModioModBrowser::OpenSortMenu()
+{
+	if (UWidget* MenuWidget = ModioUI::GetInterfaceWidgetChecked(GetSortMenuWidget()))
+	{
+		IModioUICommandMenu::Execute_RebuildCommandList(MenuWidget);
+		if (MenuWidget->GetClass()->ImplementsInterface(UModioToggleableWidget::StaticClass()))
+		{
+			IModioToggleableWidget::Execute_Open(MenuWidget, false, true);
+		}
+	}
+}
+
+void UModioModBrowser::SelectSortOption(int32 Index)
+{
+	if (!SortOptions.IsValidIndex(Index))
+	{
+		return;
+	}
+
+	if (UWidget* MenuWidget = ModioUI::GetInterfaceWidgetChecked(GetSortMenuWidget()))
+	{
+		if (MenuWidget->GetClass()->ImplementsInterface(UModioToggleableWidget::StaticClass()))
+		{
+			IModioToggleableWidget::Execute_Close(MenuWidget);
+		}
+	}
+
+	SelectedSortOptionIndex = Index;
+	UpdateSortButtonLabel();
+	OnSortOptionChanged();
+}
+
+FModioFilterParams UModioModBrowser::ApplySelectedSort(const FModioFilterParams& Params) const
+{
+	FModioFilterParams SortedParams = Params;
+	if (SortOptions.IsValidIndex(SelectedSortOptionIndex))
+	{
+		const FModioSortOption& Option = SortOptions[SelectedSortOptionIndex];
+		SortedParams.SortBy(Option.SortField, Option.Direction);
+	}
+	return SortedParams;
+}
+
+void UModioModBrowser::PopulateSortCommands(TArray<UObject*>& Commands, UObject* Context)
+{
+	for (int32 Index = 0; Index < SortOptions.Num(); ++Index)
+	{
+		UModioUISortModsCommand* SortCommand = NewObject<UModioUISortModsCommand>();
+		IModioUICommandObject::Execute_SetDataSource(SortCommand, this);
+		SortCommand->SetSortOption(Index, SortOptions[Index].DisplayName);
+		Commands.Add(SortCommand);
+	}
 }

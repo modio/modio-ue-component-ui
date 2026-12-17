@@ -14,7 +14,7 @@
 #include "CoreMinimal.h"
 #include "Delegates/Delegate.h"
 #include "Types/ModioModTag.h"
-#include "Types/ModioModTagInfo.h"
+#include "Types/ModioTagInfo.h"
 #include "Types/ModioModTagOptions.h"
 #include "UObject/Interface.h"
 

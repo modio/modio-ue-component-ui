@@ -79,8 +79,8 @@ protected:
 	FText SpeedFormatText;
 
 	float GetInstallProgressPercent(FModioModProgressInfo ProgressInfo);
-	int32 GetNumUserSubscriptions() const;
-	int32 GetNumUserInstallations() const;
+	int32 GetNumQueuedUserSubscriptions() const;
+	int32 GetNumQueuedTempMods() const;
 	void HideSubWidgets();
 	void ShowSubWidgets();
 	void SetInitialVisualState();

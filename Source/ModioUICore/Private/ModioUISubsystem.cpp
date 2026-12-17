@@ -12,6 +12,9 @@
 
 #include "Blueprint/UserWidget.h"
 #include "Core/ModioModInfoUI.h"
+#include "Core/ModioPlacementsUI.h"
+#include "UI/ModioUICommonFunctionLibrary.h"
+#include "ModioUISettings.h"
 #include "Delegates/DelegateCombinations.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -42,7 +45,7 @@
 
 #include "Algo/Find.h"
 #include "Algo/RemoveIf.h"
-#include "Algo/Find.h"
+#include "UI/Interfaces/IModioPlacementsUIDetails.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(ModioUISubsystem)
 
@@ -646,6 +649,27 @@ void UModioUISubsystem::RequestLogoDownloadForModCollectionID(FModioModCollectio
 	}
 }
 
+void UModioUISubsystem::RequestLogoDownloadForResourceID(FModioResourceID ID,
+														 EModioLogoSize LogoSize /*= EModioLogoSize::Thumb320*/)
+{
+	if (UModioSubsystem* Subsystem = GEngine->GetEngineSubsystem<UModioSubsystem>())
+	{
+		switch (ID.Type)
+		{
+			case FModioReportParams::ResourceType::Mod:
+				RequestLogoDownloadForModID(FModioModID(ID.ResourceID), LogoSize);
+				break;
+			case FModioReportParams::ResourceType::Collection:
+				RequestLogoDownloadForModCollectionID(FModioModCollectionID(ID.ResourceID), LogoSize);
+				break;
+			default:
+				UE_LOG(ModioUICore, Warning, TEXT("Downloading logo for Resource Type %i not supported"),
+					   static_cast<uint8>(ID.Type));
+				break;
+		}
+	}
+}
+
 float UModioUISubsystem::GetCurrentDPIScaleValue()
 {
 	FVector2D ViewportSize;
@@ -1063,6 +1087,17 @@ void UModioUISubsystem::SetUIInteractionFeedbackProvider(
 	UIInteractionFeedbackProvider = InUIInteractionFeedbackProvider.GetObject();
 }
 
+void UModioUISubsystem::SetSessionManagementProvider(
+	TScriptInterface<IModioUISessionManagementProvider> InSessionManagementProvider)
+{
+	SessionManagementProvider = InSessionManagementProvider.GetObject();
+}
+
+TScriptInterface<IModioUISessionManagementProvider> UModioUISubsystem::GetSessionManagementProvider()
+{
+	return SessionManagementProvider;
+}
+
 void UModioUISubsystem::PlayUISoundFeedback(USoundBase* UIFeedbackSound, UObject* WorldContextObject)
 {
 	if (UIInteractionFeedbackProvider &&
@@ -1218,10 +1253,44 @@ void UModioUISubsystem::NotifyPlatformStoreBrowsing(bool bBrowsing)
 		return;
 	}
 
-	IModioPortalInterface::Execute_NotifyStoreBrowsing(PortalInterface.GetObject(), bBrowsing);
+	// Multiple widgets can browse the store at once (e.g. the mod browser and the token pack browser), so only notify
+	// the portal when the first one starts and the last one stops
+	if (bBrowsing)
+	{
+		if (++PlatformStoreBrowsingCount == 1)
+		{
+			IModioPortalInterface::Execute_NotifyStoreBrowsing(PortalInterface.GetObject(), true);
+		}
+	}
+	else
+	{
+		if (PlatformStoreBrowsingCount == 0)
+		{
+			UE_LOG(ModioUICore, Warning,
+				   TEXT("NotifyPlatformStoreBrowsing(false) called without a matching NotifyPlatformStoreBrowsing(true)."));
+			return;
+		}
+
+		if (--PlatformStoreBrowsingCount == 0)
+		{
+			IModioPortalInterface::Execute_NotifyStoreBrowsing(PortalInterface.GetObject(), false);
+		}
+	}
 }
 
-bool UModioUISubsystem::ShouldShowPlatformSKUInformation() 
+bool UModioUISubsystem::RequestShowPlatformStoreEmptyMessage()
+{
+	if (!PortalInterface.GetObject())
+	{
+		UE_LOG(ModioUICore, Error,
+			   TEXT("Cannot RequestShowPlatformStoreEmptyMessage because the portal interface is not set."));
+		return false;
+	}
+
+	return IModioPortalInterface::Execute_ShowStoreEmptyMessage(PortalInterface.GetObject());
+}
+
+bool UModioUISubsystem::ShouldShowPlatformSKUInformation()
 {
 	if (!PortalInterface.GetObject())
 	{
@@ -1360,8 +1429,89 @@ void UModioUISubsystem::RequestSubscribeToModCollection(FModioModCollectionID ID
 	}
 }
 
+void UModioUISubsystem::RequestGameInfoWithHandler(FOnGetGameInfoDelegate Callback)
+{
+	if (CachedGameInfo.IsSet())
+	{
+		Callback.Execute(FModioErrorCode(), FModioOptionalGameInfo{CachedGameInfo});
+	}
+	else if (UModioSubsystem* Subsystem = GEngine->GetEngineSubsystem<UModioSubsystem>())
+	{
+		Subsystem->GetGameInfoAsync(
+			UModioSDKLibrary::GetProjectGameId(),
+			FOnGetGameInfoDelegateFast::CreateLambda(
+				[this, Callback](const FModioErrorCode& ErrorCode, const TOptional<FModioGameInfo>& GameInfo) {
+					if (!ErrorCode && GameInfo.IsSet())
+					{
+						CachedGameInfo = GameInfo;
+						Callback.Execute(ErrorCode, FModioOptionalGameInfo{CachedGameInfo});
+					}
+				}));
+	}
+}
+
+FModioGameInfo UModioUISubsystem::GetCachedGameInfo(bool& bValid) const
+{
+	bValid = CachedGameInfo.IsSet();
+	return CachedGameInfo.IsSet() ? CachedGameInfo.GetValue() : FModioGameInfo();
+}
+
+TArray<TScriptInterface<IModioPlacementsUIDetails>> UModioUISubsystem::GetFilterPlacements()
+{
+	TArray<TScriptInterface<IModioPlacementsUIDetails>> Result;
+	TArray<FModioPlacement> Placements;
+
+	if (CachedGameInfo.IsSet())
+	{
+		for (const FModioPlacement& Placement : CachedGameInfo.GetValue().Placements)
+		{
+			if (Placement.Type == EModioPlacementType::Filters && Placement.bEnabled == true)
+			{
+				Placements.Add(Placement);
+			}
+		}
+	}
+	if (Placements.Num() == 0)
+	{
+		for (const FModioPlacement& Placement : UModioUISettings::GetPlacements())
+		{
+			if (Placement.Type == EModioPlacementType::Filters && Placement.bEnabled == true)
+			{
+				Placements.Add(Placement);
+			}
+		}
+	}
+
+	if (Placements.Num() > 0)
+	{
+		//Sort the placements before we return them by the display position
+		Placements.Sort([](const FModioPlacement& a, const FModioPlacement& b) {
+			return a.DisplayPosition < b.DisplayPosition;
+		});
+		for (const FModioPlacement& Placement : Placements)
+		{
+			UModioPlacementsUI* Wrapper = UModioUICommonFunctionLibrary::CreateBindablePlacement(Placement);
+			Result.Add(TScriptInterface<IModioPlacementsUIDetails>(Wrapper));
+		}
+		return Result;
+	}
+
+	// Fallback on the static preset named filters if no placements
+	const TArray<FModioPresetFilterParams>& PresetFilters = UModioUISettings::GetPresetNamedFilters();
+
+	int Index = 1;
+	for (const FModioPresetFilterParams& Filter : PresetFilters)
+	{
+		UModioPlacementsUI* Wrapper = UModioUICommonFunctionLibrary::CreateBindablePlacementFromPreset(Filter, Index);
+		Index++;
+		Result.Add(TScriptInterface<IModioPlacementsUIDetails>(Wrapper));
+	}
+
+	return Result;
+}
+
 void UModioUISubsystem::RequestSubscribeToModCollectionWithHandler(FModioModCollectionID ID,
-																   FOnErrorOnlyDelegate Callback)
+                                                                   FOnErrorOnlyDelegate Callback)
 {
 	if (UModioSubsystem* Subsystem = GEngine->GetEngineSubsystem<UModioSubsystem>())
 	{
@@ -1601,6 +1751,105 @@ void UModioUISubsystem::RequestUnfollowUser(FModioUserID UserToUnfollow)
 									 FOnErrorOnlyDelegateFast::CreateLambda([this, UserToUnfollow](FModioErrorCode ec) {
 										 UnfollowUserCompletedHandler(ec, UserToUnfollow);
 									 }));
+	}
+}
+
+void UModioUISubsystem::QueueSessionModInstall(FModioModID ModID, bool bSubscribe)
+{
+	UnqueueSessionModInstall(ModID);
+
+	if (bSubscribe && !QueuedSessionModSubscriptions.Contains(ModID))
+	{
+		QueuedSessionModSubscriptions.Add(ModID);
+		ModSessionInstallQueueStateChangedHandler(ModID);
+	}
+	else if (!QueuedSessionModTempInstalls.Contains(ModID))
+	{
+		QueuedSessionModTempInstalls.Add(ModID);
+		ModSessionInstallQueueStateChangedHandler(ModID);
+	}
+
+	bIsInstallingSessionQueuedMods = false;
+}
+
+void UModioUISubsystem::UnqueueSessionModInstall(FModioModID ModID)
+{
+	if (QueuedSessionModSubscriptions.Remove(ModID) > 0)
+	{
+		ModSessionInstallQueueStateChangedHandler(ModID);
+	}
+
+	if (QueuedSessionModTempInstalls.Remove(ModID) > 0)
+	{
+		ModSessionInstallQueueStateChangedHandler(ModID);
+	}
+
+	bIsInstallingSessionQueuedMods = false;
+}
+
+void UModioUISubsystem::ClearQueuedSessionModInstalls()
+{
+	for (FModioModID ModID : QueuedSessionModSubscriptions)
+	{
+		ModSessionInstallQueueStateChangedHandler(ModID);
+	}
+	for (FModioModID ModID : QueuedSessionModTempInstalls)
+	{
+		ModSessionInstallQueueStateChangedHandler(ModID);
+	}
+
+	QueuedSessionModSubscriptions.Empty();
+	QueuedSessionModTempInstalls.Empty();
+	bIsInstallingSessionQueuedMods = false;
+}
+
+bool UModioUISubsystem::IsModQueuedForSessionTempInstall(FModioModID ModID) const
+{
+	return QueuedSessionModTempInstalls.Contains(ModID);
+}
+
+bool UModioUISubsystem::IsModQueuedForSessionSubscribe(FModioModID ModID) const
+{
+	return QueuedSessionModSubscriptions.Contains(ModID);
+}
+
+void UModioUISubsystem::ModSessionInstallQueueStateChangedHandler(FModioModID ModID)
+{
+	OnModSessionInstallQueueStateChanged.Broadcast(ModID);
+}
+
+void UModioUISubsystem::StartInstallingSessionQueuedMods()
+{
+	UModioSubsystem* Subsystem = GEngine->GetEngineSubsystem<UModioSubsystem>();
+	if (!Subsystem) 
+	{
+		return;
+	}
+
+	bIsInstallingSessionQueuedMods = true;
+	for (FModioModID ModID : QueuedSessionModSubscriptions)
+	{
+		Subsystem->SubscribeToModAsync(ModID, true, FOnErrorOnlyDelegateFast::CreateLambda(
+			[this, ModID](FModioErrorCode ec) {
+				if (ec)
+				{
+					UE_LOG(ModioUICore, Error, TEXT("Failed to subscribe to mod %s: \"%s\""), *ModID.ToString(),
+						   *ec.GetErrorMessage());
+				}
+				else
+				{
+					UE_LOG(ModioUICore, Log, TEXT("Successfully subscribed to mod %s"), *ModID.ToString());
+				}
+			}));
+	}
+
+	if (!QueuedSessionModTempInstalls.IsEmpty())
+	{
+		FModioErrorCode Error = Subsystem->AddToTempModSet(QueuedSessionModTempInstalls.Array());
+		if (UModioErrorConditionLibrary::ErrorCodeMatches(Error, EModioErrorCondition::TempModSetNotInitialized))
+		{
+			Subsystem->InitTempModSet(QueuedSessionModTempInstalls.Array());
+		}	
 	}
 }
 

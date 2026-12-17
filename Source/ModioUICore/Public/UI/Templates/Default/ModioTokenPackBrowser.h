@@ -36,7 +36,18 @@ protected:
 
 	//~ Begin UUserWidget Interface
 	virtual void NativePreConstruct() override;
+	virtual void NativeDestruct() override;
 	//~ End UUserWidget Interface
+
+	//~ Begin UCommonActivatableWidget Interface
+	virtual void NativeOnActivated() override;
+	virtual void NativeOnDeactivated() override;
+	//~ End UCommonActivatableWidget Interface
+
+	void SetPlatformStoreBrowsing(bool bBrowsing);
+
+	// Whether this widget currently holds a platform store browsing notification (e.g. the PlayStation Store icon)
+	bool bNotifiedPlatformStoreBrowsing = false;
 
 	//~ Begin IModioUITokenPackReceiver Interface
 	virtual void NativeOnListAllTokenPacksRequestCompleted(FModioErrorCode ErrorCode, TOptional<FModioTokenPackList> List) override;

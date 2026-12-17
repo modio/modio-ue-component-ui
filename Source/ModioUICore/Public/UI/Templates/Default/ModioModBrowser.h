@@ -11,6 +11,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Types/ModioFilterParams.h"
 #include "UI/Components/ModioUIComponentBase.h"
 #include "UI/EventHandlers/IModioUIDialogDisplayEventReceiver.h"
 #include "UI/EventHandlers/IModioUIModCollectionInfoReceiver.h"
@@ -19,6 +20,7 @@
 #include "UI/EventHandlers/IModioUITokenPackReceiver.h"
 #include "UI/EventHandlers/IModioUIWalletBalanceUpdatedEventReceiver.h"
 #include "UI/Interfaces/IModioUIClickableWidget.h"
+#include "UI/Interfaces/IModioUICommandMenu.h"
 #include "UI/Interfaces/IModioUIHasTextWidget.h"
 #include "UI/Interfaces/IModioUIImageDisplayWidget.h"
 #include "UI/Interfaces/IModioUIModCollectionListViewInterface.h"
@@ -32,9 +34,29 @@
 UENUM(BlueprintType)
 enum class EModioModBrowserState : uint8
 {
+	FeaturedView,
 	ModsView,
 	CollectionsView,
-	LibraryView
+	LibraryView,
+	WalletView
+};
+
+/**
+ * A sort option that can be selected from the mod browser's sort menu
+ */
+USTRUCT(BlueprintType)
+struct MODIOUICORE_API FModioSortOption
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, EditAnywhere, Category = "mod.io|UI|Mod Browser|Sort")
+	FText DisplayName;
+
+	UPROPERTY(BlueprintReadOnly, EditAnywhere, Category = "mod.io|UI|Mod Browser|Sort")
+	EModioSortFieldType SortField = EModioSortFieldType::DownloadsToday;
+
+	UPROPERTY(BlueprintReadOnly, EditAnywhere, Category = "mod.io|UI|Mod Browser|Sort")
+	EModioSortDirection Direction = EModioSortDirection::Descending;
 };
 
 /**
@@ -51,6 +73,12 @@ class MODIOUICORE_API UModioModBrowser : public UModioUIComponentBase,
 										 public IModioUITokenPackReceiver
 {
 	GENERATED_BODY()
+
+public:
+	UModioModBrowser(const FObjectInitializer& ObjectInitializer);
+
+	// Selects the sort option at Index, closes the sort menu and notifies Blueprint via OnSortOptionChanged
+	void SelectSortOption(int32 Index);
 
 protected:
 	//~ Begin UUserWidget Interface
@@ -94,8 +122,33 @@ protected:
 			  meta = (BlueprintProtected))
 	TScriptInterface<IModioUIClickableWidget> GetModCollectionsViewButtonWidget() const;
 
-	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "mod.io|UI|Mod Browser|State", meta = (BlueprintProtected))
-	EModioModBrowserState CurrentView = EModioModBrowserState::ModsView;
+	UPROPERTY(BlueprintReadWrite, BlueprintSetter = SetCurrentView, EditAnywhere,
+			  Category = "mod.io|UI|Mod Browser|State", meta = (BlueprintProtected))
+	EModioModBrowserState CurrentView = EModioModBrowserState::FeaturedView;
+
+	UFUNCTION(BlueprintSetter)
+	void SetCurrentView(EModioModBrowserState NewView);
+
+	//~ Begin IModioUITokenPackReceiver Interface
+	virtual void NativeOnListAllTokenPacksRequestCompleted(FModioErrorCode ErrorCode,
+														   TOptional<FModioTokenPackList> List) override;
+	//~ End IModioUITokenPackReceiver Interface
+
+	/**
+	 * Called when the wallet view is shown but the platform store has no products available, after the platform's
+	 * empty store message has been shown. Implement this to take the user out of the wallet view.
+	 */
+	UFUNCTION(BlueprintImplementableEvent, Category = "mod.io|UI|Mod Browser|Wallet", meta = (BlueprintProtected))
+	void OnPlatformStoreEmpty();
+
+	void SetWalletStoreBrowsing(bool bBrowsing);
+	void ShowStoreEmptyIfNeeded();
+
+	// Whether this widget currently holds a platform store browsing notification for the wallet view
+	bool bNotifiedWalletStoreBrowsing = false;
+
+	// Whether the last token pack request returned any products, unset until a request completes
+	TOptional<bool> bTokenPacksAvailable;
 
 	// Tab left and right across header buttons
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|UI|Mod Browser|Widget Getters",
@@ -200,4 +253,43 @@ protected:
 	void OnNavigationFocusChanged();
 
 	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+
+	// Sort options listed in the sort menu. The first option is selected by default
+	UPROPERTY(BlueprintReadOnly, EditAnywhere, Category = "mod.io|UI|Mod Browser|Sort", meta = (BlueprintProtected))
+	TArray<FModioSortOption> SortOptions;
+
+	UPROPERTY(BlueprintReadOnly, Category = "mod.io|UI|Mod Browser|Sort", Transient, meta = (BlueprintProtected))
+	int32 SelectedSortOptionIndex = 0;
+
+	// Popup menu listing the sort options, opened by OpenSortMenu
+	UPROPERTY(BlueprintReadOnly, Category = "mod.io|UI|Mod Browser|Sort",
+			  meta = (BindWidgetOptional, BlueprintProtected))
+	TObjectPtr<UWidget> SortMenu;
+
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|UI|Mod Browser|Widget Getters",
+			  meta = (BlueprintProtected))
+	TScriptInterface<IModioUICommandMenu> GetSortMenuWidget() const;
+
+	// Widget whose label shows the selected sort option. The default implementation uses the widget named SortButton
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|UI|Mod Browser|Widget Getters",
+			  meta = (BlueprintProtected))
+	TScriptInterface<IModioUIHasTextWidget> GetSortButtonLabelWidget() const;
+
+	// Sets the sort button's label to the selected sort option's display name
+	void UpdateSortButtonLabel();
+
+	// Rebuilds and opens the sort menu
+	UFUNCTION(BlueprintCallable, Category = "mod.io|UI|Mod Browser|Sort", meta = (BlueprintProtected))
+	void OpenSortMenu();
+
+	// Returns a copy of Params sorted by the currently selected sort option
+	UFUNCTION(BlueprintPure, Category = "mod.io|UI|Mod Browser|Sort", meta = (BlueprintProtected))
+	FModioFilterParams ApplySelectedSort(const FModioFilterParams& Params) const;
+
+	// Called after the user selects a sort option. Implement this to re-run the search with ApplySelectedSort
+	UFUNCTION(BlueprintImplementableEvent, Category = "mod.io|UI|Mod Browser|Sort", meta = (BlueprintProtected))
+	void OnSortOptionChanged();
+
+	UFUNCTION()
+	void PopulateSortCommands(TArray<UObject*>& Commands, UObject* Context);
 };

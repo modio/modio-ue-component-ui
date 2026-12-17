@@ -1,5 +1,5 @@
 ﻿/*
- *  Copyright (C) 2024 mod.io Pty Ltd. <https://mod.io>
+ *  Copyright (C) 2026 mod.io Pty Ltd. <https://mod.io>
  *
  *  This file is part of the mod.io UE Plugin.
  *
@@ -57,6 +57,8 @@ protected:
 	 */
 	virtual void SetModsFromModCollectionEntryArray_Implementation(const TArray<FModioModCollectionEntry>& InArray, bool bAddToExisting);
 
+public:
+	
 	/**
 	 * @brief Implement this in derived native classes to set the list items from the provided array of data sources
 	 * @param InListItems The new array of UObjects to use as your ListItems in your implementing object
@@ -68,7 +70,6 @@ protected:
 
 	virtual void SetModSelectionByID_Implementation(FModioModID ModID);
 
-public:
 	/**
 	 * @brief Sets the selected mod in the list based on the passed-in Mod ID
 	 * @param ModID The mod ID to select

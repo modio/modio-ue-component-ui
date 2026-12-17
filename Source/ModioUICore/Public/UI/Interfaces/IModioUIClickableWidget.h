@@ -58,4 +58,10 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|UI|Clickable")
 	void DisableClick();
+
+	/**
+	 * @brief Sends a click from an external source
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "mod.io|UI|Clickable")
+	void SimulateClick(UObject* ClickContext);
 };

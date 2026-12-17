@@ -14,6 +14,7 @@
 #include "CoreMinimal.h"
 #include "Types/ModioReportParams.h"
 #include "UI/Interfaces/IModioModInfoUIDetails.h"
+#include "UI/Interfaces/IModioReportInfoUIDetails.h"
 #include "UObject/Object.h"
 
 #include "ModioReportInfoUI.generated.h"
@@ -22,7 +23,9 @@
  * @brief UObject wrapper around an FModioReportParams for use as a data source
  */
 UCLASS()
-class MODIOUICORE_API UModioReportInfoUI : public UObject, public IModioModInfoUIDetails
+class MODIOUICORE_API UModioReportInfoUI : public UObject,
+										   public IModioModInfoUIDetails,
+										   public IModioReportInfoUIDetails
 {
 	GENERATED_BODY()
 
@@ -60,5 +63,25 @@ protected:
 
 		return FModioModID();
 	}
-	//~ End IModioModInfoUIDetails Interface
+	//~ End IModioModInfoUIDetails Interface	
+	
+	//~ Begin IModioReportInfoUIDetails Interface
+	void GetResourceID_Implementation(FModioResourceID& ResourceID, bool& bSuccess) override
+	{
+		ResourceID = FModioResourceID(GetFullModInfo_Implementation().ModId);
+		bSuccess = true;
+	}
+
+	void GetName_Implementation(FString& Name, bool& bSuccess) override
+	{
+		Name = GetFullModInfo_Implementation().ProfileName;
+		bSuccess = true;
+	}
+
+	void GetVersion_Implementation(FString& Version, bool& bSuccess) override
+	{
+		Version = GetFullModInfo_Implementation().FileInfo.Version;
+		bSuccess = true;
+	}
+	//~ End IModioReportInfoUIDetails Interface
 };
